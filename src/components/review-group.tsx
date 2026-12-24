@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, RefreshCw, Send } from "lucide-react";
@@ -13,6 +14,7 @@ import { StaffWorkspace } from "./staff-workspace";
 
 type SendAttempt = { sendId: string; membership: string; text: string };
 export function ReviewGroup({ id }: { id: string }) {
+  const t = useT();
   const [group, setGroup] = useState<RequestGroupDetail | null>(null);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
@@ -62,50 +64,49 @@ export function ReviewGroup({ id }: { id: string }) {
   return <StaffWorkspace active="review">
     <main className="it-content" data-guide-stage="reviewer-detail">
       <header className="it-detail-heading">
-        <Link href="/review" className="it-back"><ArrowLeft size={16} />Danh sách yêu cầu</Link>
-        {group && <div className="it-detail-title"><h1>{group.title}</h1>
-          <Badge tone="warning">{statusLabels[group.members[0].status]}</Badge>
+        <Link href="/review" className="it-back"><ArrowLeft size={16} />{t("Danh sách yêu cầu")}</Link>
+        {group && <div className="it-detail-title"><h1>{t(group.title)}</h1>
+          <Badge tone="warning">{t(statusLabels[group.members[0].status])}</Badge>
         </div>}
       </header>
-      {error && <Alert tone="error">{error}</Alert>}
-      {sent !== null && <p role="status">Đã gửi đến {sent} yêu cầu.</p>}
+      {error && <Alert tone="error">{t(error)}</Alert>}
+      {sent !== null && <p role="status">{t("Đã gửi đến ")}{sent}{t(" yêu cầu.")}</p>}
       {loading && !group && <ContentSkeleton />}
       {group ? <div className="it-detail-grid">
         <div className="it-request-content">
-          <section className="it-surface it-intake" aria-label="Yêu cầu trong nhóm">
-            <h2>Yêu cầu trong nhóm</h2>
+          <section className="it-surface it-intake" aria-label={t("Yêu cầu trong nhóm")}>
+            <h2>{t("Yêu cầu trong nhóm")}</h2>
             <ul className="divide-y divide-slate-200">
               {group.members.map(member => <li key={member.id} className="py-4 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Link className="font-bold text-orange-800 underline" href={`/review?requestId=${member.id}`}>{displayId(member.id)}</Link>
-                  <time className="text-sm text-slate-500" dateTime={member.createdAt}>{new Date(member.createdAt).toLocaleString("vi-VN")}</time>
+                  <time className="text-sm text-muted" dateTime={member.createdAt}>{new Date(member.createdAt).toLocaleString(t.locale)}</time>
                 </div>
-                {member.employeeId && <p className="text-sm">Mã nhân viên: {member.employeeId}</p>}
-                <p className="whitespace-pre-wrap break-words">{member.text}</p>
+                {member.employeeId && <p className="text-sm">{t("Mã nhân viên: ")}{member.employeeId}</p>}
+                <p className="whitespace-pre-wrap break-words">{t(member.text)}</p>
               </li>)}
             </ul>
           </section>
-          {group.replies.length > 0 && <section className="it-surface it-intake" aria-label="Phản hồi đã gửi">
-            <h2>Phản hồi đã gửi</h2>
+          {group.replies.length > 0 && <section className="it-surface it-intake" aria-label={t("Phản hồi đã gửi")}>
+            <h2>{t("Phản hồi đã gửi")}</h2>
             <ol className="reviewer-messages">{group.replies.map(reply => <li key={reply.id}>
-              <div><strong>{reply.recipientCount} yêu cầu</strong><time dateTime={reply.timestamp}>{new Date(reply.timestamp).toLocaleString("vi-VN")}</time></div>
-              <p className="whitespace-pre-wrap">{reply.text}</p>
+              <div><strong>{reply.recipientCount}{t(" yêu cầu")}</strong><time dateTime={reply.timestamp}>{new Date(reply.timestamp).toLocaleString(t.locale)}</time></div>
+              <p className="whitespace-pre-wrap">{t(reply.text)}</p>
             </li>)}</ol>
           </section>}
         </div>
-        <aside className="it-action-panel it-surface" aria-label="Trả lời chung">
+        <aside className="it-action-panel it-surface" aria-label={t("Trả lời chung")}>
           <fieldset disabled={pending || loading}>
-            <legend>Trả lời chung</legend>
-            <label className="it-reason">Nội dung trả lời
-              <Textarea rows={7} maxLength={REVIEW_MESSAGE_MAX_LENGTH} value={text} onChange={event => setText(event.target.value)} />
+            <legend>{t("Trả lời chung")}</legend>
+            <label className="it-reason">{t("Nội dung trả lời")}<Textarea rows={7} maxLength={REVIEW_MESSAGE_MAX_LENGTH} value={text} onChange={event => setText(event.target.value)} />
             </label>
             <div className="it-primary-actions"><Button disabled={!text.trim() || pending || loading} onClick={() => void send()}>
-              <Send size={16} />{pending ? "Đang gửi…" : `Gửi cho ${group.members.length} yêu cầu`}
+              <Send size={16} />{t(pending ? "Đang gửi…" : `Gửi cho ${group.members.length} yêu cầu`)}
             </Button></div>
           </fieldset>
-          <Button className="it-reload" variant="quiet" disabled={pending || loading} onClick={() => { setError(""); void reload(); }}><RefreshCw size={14} />Tải lại hồ sơ</Button>
+          <Button className="it-reload" variant="quiet" disabled={pending || loading} onClick={() => { setError(""); void reload(); }}><RefreshCw size={14} />{t("Tải lại hồ sơ")}</Button>
         </aside>
-      </div> : !loading && <Button variant="secondary" onClick={() => { setError(""); void reload(); }}>Tải lại hồ sơ</Button>}
+      </div> : !loading && <Button variant="secondary" onClick={() => { setError(""); void reload(); }}>{t("Tải lại hồ sơ")}</Button>}
     </main>
   </StaffWorkspace>;
 }

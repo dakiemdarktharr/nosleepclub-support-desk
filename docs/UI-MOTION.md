@@ -1,5 +1,26 @@
 # Chuyển động UI và trạng thái chờ
 
+## Bản tổng đài Navi — 24/12/2026
+
+AI assistance: Claude thiết kế, viết code và chạy kiểm thử theo yêu cầu của chủ repo; chưa có human review độc lập. Tên VNG và nhân vật NAVI được giữ. Policy, quyền, API và Ground Truth không đổi. Bộ nhận dạng câu hỏi có thêm vài cách nói tiếng Anh thường gặp (`won't connect`, `won't turn on`, `won't print`).
+
+| Phần | Cách hoạt động |
+| --- | --- |
+| Tổng đài 3D | Một canvas three.js dùng chung cho mọi trang (`src/components/exchange`). Navi cắm dây vào IT, Commercial, HR hoặc A person khi người dùng gõ, bấm ổ cắm hay kéo phích. Hình chỉ minh họa: server vẫn quyết định nơi tiếp nhận. |
+| Chuyển trang | Tổng đài trượt tới vị trí của trang mới. Điều hướng bắt đầu ngay, không có rèm che. |
+| Cuộn trang chủ | Dây dài thêm khi cuộn xuống và không rút lại khi cuộn lên. |
+| Lần mở đầu tiên | Màn hình chờ 1,8–4 giây rồi tự biến mất; lần sau trong cùng tab không hiện lại. |
+| Giảm chuyển động / không có WebGL | Tổng đài đứng yên, hoặc thay bằng ảnh Navi và khung CSS. Mọi thao tác vẫn dùng được. |
+| Ngôn ngữ | Mặc định tiếng Anh, có nút EN/VI. Tiếng Việt vẫn là nguồn; `src/lib/i18n/en.json` tra theo câu gốc. Câu trả lời từ model thật có thể vẫn là tiếng Việt. |
+
+Font chạy trên web là bản rút gọn Latin + tiếng Việt (`*.woff2`) tạo từ hai file TTF gốc trong `src/app/fonts` bằng fontTools; giấy phép OFL giữ nguyên.
+
+`npm run build:html` đóng gói cả giao diện và các route handler thật vào một file `out/index.html` mở bằng cách bấm đúp. File này dùng provider mock, lưu dữ liệu mẫu trong tab, không có đăng nhập ID vì không có MongoDB.
+
+Phần dưới là hồ sơ của bản trước; các mục về rèm cam, cursor và ảnh README không còn đúng với giao diện hiện tại.
+
+## Bản trước
+
 Base triển khai: `687ecd554095301ed93ff349d468a9e3daf7e9ad`. Phạm vi: giao diện, trạng thái tải, timeout trình duyệt, hướng dẫn và ảnh README. Không đổi policy, Ground Truth, model hoặc quyền. AI assistance: Codex triển khai và kiểm thử; ảnh là local mock/synthetic.
 
 ## Contract và cách hoạt động

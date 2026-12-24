@@ -1,21 +1,23 @@
 "use client";
+import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { RequestStatus, SupportRequest } from "@/domain/contracts";
 import { displayId } from "@/domain/presentation";
 import { browserApi } from "@/lib/browser-api";
 import { guestRequestIds } from "@/lib/guest-request-history";
-import { Button, Card } from "./ui";
+import { Button } from "./ui";
 
 const labels: Record<RequestStatus, string> = {
-  RECEIVED: "Chờ xử lý · Pending", PROCESSING: "Đang xử lý · Pending", ESCALATED: "Chờ nhân viên xử lý · Pending",
-  AUTO_APPROVED: "Đã có hướng dẫn · Approved", APPROVED_BY_HUMAN: "Đã duyệt · Approved",
-  NEEDS_INFORMATION: "Cần bổ sung thông tin · Needs more information", REJECTED: "Đã từ chối · Rejected",
+  RECEIVED: "Chờ xử lý", PROCESSING: "Đang xử lý", ESCALATED: "Chờ nhân viên xử lý",
+  AUTO_APPROVED: "Đã có hướng dẫn", APPROVED_BY_HUMAN: "Đã duyệt",
+  NEEDS_INFORMATION: "Cần bổ sung thông tin", REJECTED: "Đã từ chối",
   STOPPED: "Đã dừng xử lý", COMPLETED: "Đã hoàn tất",
 };
 type Item = { id: string; status?: RequestStatus; version?: number; unavailable?: boolean };
 
 export function GuestRequestHistory() {
+  const t = useT();
   const [items, setItems] = useState<Item[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
@@ -57,13 +59,13 @@ export function GuestRequestHistory() {
     return () => { active = false; clearInterval(timer); window.removeEventListener("focus", reload); window.removeEventListener("storage", reload); document.removeEventListener("visibilitychange", reload); };
   }, [page, refresh]);
   if (!total) return null;
-  return <section className="my-6" aria-label="Yêu cầu đã gửi" aria-busy={loading}>
-    <Card>
-      <div className="flex items-center justify-between gap-3"><h2>Yêu cầu đã gửi</h2><Button variant="quiet" disabled={loading} onClick={() => setRefresh(value => value + 1)}>Cập nhật trạng thái</Button></div>
-      <ul className="divide-y divide-slate-100" aria-live="polite">
-        {items.map(item => <li key={item.id} className="py-3"><Link className="font-bold text-orange-700" href={`/requests/${item.id}`}>{displayId(item.id)}</Link><p className="text-sm text-slate-600">{item.unavailable ? "Chưa tải được trạng thái. Mở yêu cầu hoặc thử cập nhật lại." : item.status ? labels[item.status] : "Đang tải trạng thái…"}</p></li>)}
+  return <section aria-label={t("Yêu cầu đã gửi")} aria-busy={loading}>
+    <div className="your-requests">
+      <div className="rail-heading"><h2>{t("Yêu cầu đã gửi")}</h2><Button variant="quiet" disabled={loading} onClick={() => setRefresh(value => value + 1)}>{t("Cập nhật trạng thái")}</Button></div>
+      <ul aria-live="polite">
+        {items.map(item => <li key={item.id}><Link href={`/requests/${item.id}`}>{displayId(item.id)}</Link><p>{t(item.unavailable ? "Chưa tải được trạng thái. Mở yêu cầu hoặc thử cập nhật lại." : item.status ? labels[item.status] : "Đang tải trạng thái…")}</p></li>)}
       </ul>
-      {total > 10 && <div className="flex items-center gap-3"><Button variant="quiet" disabled={!page} onClick={() => setPage(value => value - 1)}>Trước</Button><span>Trang {page + 1}/{Math.ceil(total / 10)}</span><Button variant="quiet" disabled={(page + 1) * 10 >= total} onClick={() => setPage(value => value + 1)}>Tiếp</Button></div>}
-    </Card>
+      {total > 10 && <div className="flex items-center gap-3"><Button variant="quiet" disabled={!page} onClick={() => setPage(value => value - 1)}>{t("Trước")}</Button><span>{t("Trang ")}{page + 1}/{Math.ceil(total / 10)}</span><Button variant="quiet" disabled={(page + 1) * 10 >= total} onClick={() => setPage(value => value + 1)}>{t("Tiếp")}</Button></div>}
+    </div>
   </section>;
 }

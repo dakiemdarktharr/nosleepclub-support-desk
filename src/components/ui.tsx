@@ -1,3 +1,5 @@
+"use client";
+import { useT } from "@/lib/i18n";
 import type {
   ButtonHTMLAttributes,
   HTMLAttributes,
@@ -34,11 +36,11 @@ export function Badge({
   return (
     <span
       className={cx(
-        "inline-flex rounded-full px-2.5 py-1 text-xs font-semibold",
-        tone === "neutral" && "bg-slate-100 text-slate-700",
-        tone === "success" && "bg-emerald-100 text-emerald-700",
-        tone === "warning" && "bg-amber-100 text-amber-800",
-        tone === "danger" && "bg-red-100 text-red-700",
+        "badge",
+        tone === "neutral" && "badge-neutral",
+        tone === "success" && "badge-success",
+        tone === "warning" && "badge-warning",
+        tone === "danger" && "badge-danger",
       )}
     >
       {children}
@@ -57,11 +59,11 @@ export function Alert({
     <div
       role={tone === "error" ? "alert" : undefined}
       className={cx(
-        "rounded-xl border px-4 py-3 text-sm",
-        tone === "info" && "border-line bg-slate-50 text-ink",
-        tone === "error" && "border-red-200 bg-red-50 text-red-800",
+        "alert",
+        tone === "info" && "alert-info",
+        tone === "error" && "alert-error",
         tone === "success" &&
-          "border-emerald-200 bg-emerald-50 text-emerald-800",
+          "alert-success",
       )}
     >
       {children}
@@ -80,13 +82,14 @@ export function Textarea({
   className,
   ...props
 }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={cx("min-h-36", className)} {...props} />;
+  return <textarea className={className} {...props} />;
 }
 
 export function Spinner() {
+  const t = useT();
   return (
     <span
-      aria-label="Đang xử lý"
+      aria-label={t("Đang xử lý")}
       className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent"
     />
   );
@@ -113,19 +116,20 @@ export function Dialog({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const t = useT();
   if (!open) return null;
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
       role="dialog"
       aria-modal="true"
-      aria-label={title}
+      aria-label={t(title)}
     >
       <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
         <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 className="text-lg font-bold text-ink">{title}</h2>
+          <h2 className="text-lg font-bold text-ink">{t(title)}</h2>
           <button
-            className="text-2xl leading-none text-slate-400 hover:text-ink"
+            className="text-2xl leading-none text-muted hover:text-ink"
             onClick={onClose}
             aria-label="Close"
           >

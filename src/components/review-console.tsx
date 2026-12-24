@@ -1,10 +1,13 @@
 "use client";
+import { useT } from "@/lib/i18n";
+import { ExchangeBoard } from "./exchange/exchange-board";
 import { ContentSkeleton } from "./loading-feedback";
 import Link from "next/link";
 import { IncidentQueue } from "./incident-panel";
 import {
   Inbox,
   Search,
+  SlidersHorizontal,
   RefreshCw,
   ChevronRight,
   ShieldAlert,
@@ -30,6 +33,7 @@ import type { SupportQueueItem } from "@/domain/request-groups";
 import { supportDivisions, divisionLabels, type SupportDivision } from "@/domain/support-divisions";
 
 export function ReviewConsole({ requestId, initialVerifyRunId }: { requestId?: string; initialVerifyRunId?: string }) {
+  const t = useT();
   const sequence = useRef(0);
   const detailSequence = useRef(0);
   const employeeSuggestionSequence = useRef(0);
@@ -44,6 +48,7 @@ export function ReviewConsole({ requestId, initialVerifyRunId }: { requestId?: s
   const [filter, setFilter] = useState("all");
   const [verifyRunId, setVerifyRunId] = useState(initialVerifyRunId);
   const [search, setSearch] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [employeeId, setEmployeeId] = useState("");
   const [employeeSuggestions, setEmployeeSuggestions] = useState<string[]>([]);
   const [employeeSuggestionsOpen, setEmployeeSuggestionsOpen] = useState(false);
@@ -243,20 +248,20 @@ export function ReviewConsole({ requestId, initialVerifyRunId }: { requestId?: s
     setActiveEmployeeSuggestion(-1);
   }
   return (
-    <StaffWorkspace active="review">
+    <StaffWorkspace active="review" board={!requestId && <ExchangeBoard line={division} count={3} sticky tabsFor="division-queue" onPick={(line) => { if (line !== "PERSON") chooseDivision(line); }} />}>
       <main
         className="it-content"
         data-guide-stage={requestId ? "reviewer-detail" : "reviewer-list"}
       >
-        {error && <Alert tone="error">{error}</Alert>}
+        {error && <Alert tone="error">{t(error)}</Alert>}
         {!requestId && (
           <>
             <header className="it-page-heading">
               <div>
-                <h1>Tiếp nhận hỗ trợ</h1>
+                <h1>{t("Tiếp nhận hỗ trợ")}</h1>
               </div>
               <Button
-                aria-label="Tải lại danh sách"
+                aria-label={t("Tải lại danh sách")}
                 variant="secondary"
                 onClick={() => void refresh()}
                 disabled={loading || pending}
@@ -265,30 +270,14 @@ export function ReviewConsole({ requestId, initialVerifyRunId }: { requestId?: s
                   size={16}
                   className={loading ? "animate-spin" : ""}
                 />
-                <span className="it-reload-label">Tải lại danh sách</span>
+                <span className="it-reload-label">{t("Tải lại danh sách")}</span>
               </Button>
             </header>
-            <div role="tablist" aria-label="Ban tiếp nhận" className="flex flex-wrap gap-2 mb-4 border-b border-slate-200 pb-3">
-              {supportDivisions.map((value, index) => <button key={value} id={`division-tab-${value}`}
-                type="button" role="tab" aria-selected={division === value} aria-controls="division-queue"
-                tabIndex={division === value ? 0 : -1}
-                className={`button ${division === value ? "primary" : "secondary"}`}
-                onClick={() => chooseDivision(value)}
-                onKeyDown={event => {
-                  const next = event.key === "ArrowRight" ? (index + 1) % 3 : event.key === "ArrowLeft" ? (index + 2) % 3
-                    : event.key === "Home" ? 0 : event.key === "End" ? 2 : -1;
-                  if (next < 0) return;
-                  event.preventDefault(); chooseDivision(supportDivisions[next]);
-                  document.getElementById(`division-tab-${supportDivisions[next]}`)?.focus();
-                }}>{divisionLabels[value]}</button>)}
-            </div>
-            {division === "IT" && <IncidentQueue />}
-            <label className="flex items-center gap-2 my-3"><input type="checkbox" checked={groupIncidents} onChange={event => setGroupIncidents(event.target.checked)} />Gộp yêu cầu cùng vấn đề</label>
-            <div className="it-quick-queues" role="group" aria-label="Chọn nhanh hàng đợi">
+            <div className="it-quick-queues" role="group" aria-label={t("Chọn nhanh hàng đợi")}>
               {quickQueues.map(({ label, filter: nextFilter, queue: nextQueue, icon: Icon }) => (
                 <button key={label} type="button" aria-pressed={filter === nextFilter && queue === nextQueue}
                   onClick={() => { setFilter(nextFilter); setQueue(nextQueue); }}>
-                  <Icon size={19} aria-hidden="true" />{label}
+                  <Icon size={19} aria-hidden="true" />{t(label)}
                 </button>
               ))}
             </div>
@@ -297,27 +286,26 @@ export function ReviewConsole({ requestId, initialVerifyRunId }: { requestId?: s
               role="tabpanel"
               aria-labelledby={`division-tab-${division}`}
               className="it-queue"
-              aria-label="Danh sách yêu cầu"
+              aria-label={t("Danh sách yêu cầu")}
               aria-busy={loading}
             >
-              <div className="it-filters" data-guide="reviewer-filters">
-                <label className="it-search">
-                  Tìm nội dung hoặc mã yêu cầu
-                  <div>
+              <button type="button" className="button secondary it-filter-toggle" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>
+                <SlidersHorizontal size={18} aria-hidden="true" />{t("Bộ lọc")}
+              </button>
+              <div className="it-filters" data-open={filtersOpen} data-guide="reviewer-filters">
+                <label className="it-search">{t("Tìm nội dung hoặc mã yêu cầu")}<div>
                     <Search size={18} aria-hidden="true" />
                     <input
                       type="search"
                       maxLength={200}
-                      placeholder="Nội dung hoặc mã HT-…"
+                      placeholder={t("Nội dung hoặc mã HT-…")}
                       value={search}
                       onChange={(event) => setSearch(event.target.value)}
                     />
                   </div>
                 </label>
                 <div className="it-employee-filter">
-                  <label className="it-search" htmlFor="review-employee-id">
-                    Mã nhân viên
-                    <div>
+                  <label className="it-search" htmlFor="review-employee-id">{t("Mã nhân viên")}<div>
                       <Search size={18} aria-hidden="true" />
                       <input
                         id="review-employee-id"
@@ -333,7 +321,6 @@ export function ReviewConsole({ requestId, initialVerifyRunId }: { requestId?: s
                         }
                         maxLength={32}
                         autoComplete="off"
-                        placeholder="Nhập mã nhân viên"
                         value={employeeId}
                         onFocus={() => {
                           if (employeeSuggestions.length) setEmployeeSuggestionsOpen(true);
@@ -371,7 +358,7 @@ export function ReviewConsole({ requestId, initialVerifyRunId }: { requestId?: s
                       id="review-employee-suggestions"
                       className="it-employee-suggestions"
                       role="listbox"
-                      aria-label="Mã nhân viên gợi ý"
+                      aria-label={t("Mã nhân viên gợi ý")}
                     >
                       {employeeSuggestions.map((suggestion, index) => (
                         <li
@@ -383,84 +370,70 @@ export function ReviewConsole({ requestId, initialVerifyRunId }: { requestId?: s
                           onMouseEnter={() => setActiveEmployeeSuggestion(index)}
                           onClick={() => chooseEmployeeSuggestion(suggestion)}
                         >
-                          {suggestion}
+                          {t(suggestion)}
                         </li>
                       ))}
                     </ul>
                   )}
                 </div>
-                <label>
-                  Hiển thị
-                  <select
-                    aria-label="Hiển thị"
+                <label>{t("Hiển thị")}<select
+                    aria-label={t("Hiển thị")}
                     value={filter}
                     onChange={(event) => setFilter(event.target.value)}
                   >
-                    <option value="auto">Đã xử lý tự động</option>
-                    <option value="pending">Đang chờ xử lý</option>
-                    <option value="knowledge">
-                      Gợi ý tri thức
-                    </option>
-                    <option value="all">Tất cả trạng thái</option>
+                    <option value="auto">{t("Đã xử lý tự động")}</option>
+                    <option value="pending">{t("Đang chờ xử lý")}</option>
+                    <option value="knowledge">{t("Gợi ý tri thức")}</option>
+                    <option value="all">{t("Tất cả trạng thái")}</option>
                   </select>
                 </label>
-                <label>
-                  Nguồn yêu cầu
-                  <select
+                <label>{t("Nguồn yêu cầu")}<select
                     value={origin}
                     onChange={(event) => setOrigin(event.target.value)}
                   >
-                    <option value="support">Người dùng gửi</option>
-                    <option value="verify">Case Verify</option>
-                    <option value="all">Tất cả</option>
+                    <option value="support">{t("Người dùng gửi")}</option>
+                    <option value="verify">{t("Case Verify")}</option>
+                    <option value="all">{t("Tất cả")}</option>
                   </select>
                 </label>
-                <label className="it-queue-filter">
-                  Hàng đợi chuyển tiếp
-                  <select
+                <label className="it-queue-filter">{t("Hàng đợi chuyển tiếp")}<select
                     value={queue}
                     onChange={(event) => setQueue(event.target.value)}
                   >
-                    <option value="all">Tất cả lý do</option>
-                    <option value="OUT_OF_POLICY">
-                      Ngoài quy định
-                    </option>
-                    <option value="AUTHORITY_REQUIRED">
-                      Cần thẩm quyền
-                    </option>
+                    <option value="all">{t("Tất cả lý do")}</option>
+                    <option value="OUT_OF_POLICY">{t("Ngoài quy định")}</option>
+                    <option value="AUTHORITY_REQUIRED">{t("Cần thẩm quyền")}</option>
                   </select>
                 </label>
               </div>
+              <label className="check"><input type="checkbox" checked={groupIncidents} onChange={event => setGroupIncidents(event.target.checked)} />{t("Gộp yêu cầu cùng vấn đề")}</label>
               <div className="it-queue-caption">
-                <h2>
-                  Yêu cầu phù hợp <span>{total}</span>
+                <h2>{t("Yêu cầu phù hợp ")}<span>{total}</span>
                 </h2>
-                <span role="status" aria-live="polite">
-                  {loading
+                <span role="status" aria-live="polite" className={!loading && requests.length >= total ? "sr-only" : undefined}>
+                  {t(loading
                     ? "Đang tải danh sách…"
-                    : `${requests.length}/${total} mục`}
+                    : `${requests.length}/${total} mục`)}
                 </span>
-                {verifyRunId && <span>Lần kiểm thử này</span>}
+                {verifyRunId && <span>{t("Lần kiểm thử này")}</span>}
                 {(verifyRunId || search || employeeId || filter !== "all" || origin !== "all" || queue !== "all") && (
-                  <Button variant="quiet" onClick={clearFilters}><X size={14} />Xóa bộ lọc</Button>
+                  <Button variant="quiet" onClick={clearFilters}><X size={14} />{t("Xóa bộ lọc")}</Button>
                 )}
               </div>
               <div
                 className="it-contained-scroll"
                 data-guide={!requests.length ? "reviewer-list" : undefined}
                 role="region"
-                aria-label="Danh sách yêu cầu phù hợp"
+                aria-label={t("Danh sách yêu cầu phù hợp")}
                 tabIndex={0}
               >
                 {!loading && !requests.length && !error && (
                   <div className="it-empty">
                     <Inbox size={36} />
-                    <h3>Chưa có yêu cầu phù hợp</h3>
-                    <p>Thử đổi bộ lọc hoặc tìm bằng mã nhân viên, nội dung hay mã yêu cầu.</p>
-                    <Button variant="secondary" onClick={clearFilters}>Xem tất cả yêu cầu</Button>
-                    <Link className="button secondary" href="/send-help">
-                      Tạo yêu cầu demo
-                    </Link>
+                    <h3>{t("Chưa có yêu cầu phù hợp")}</h3>
+                    <p>{t("Thử đổi bộ lọc hoặc tìm bằng mã nhân viên, nội dung hay mã yêu cầu.")}</p>
+                    <Button variant="secondary" onClick={clearFilters}>{t("Xem tất cả yêu cầu")}</Button>
+                    <Link className="button secondary" href="/send-help">{t("Tạo yêu cầu demo")}</Link>
                   </div>
                 )}
                 {loading && !requests.length && <div className="it-loading" aria-hidden="true">
@@ -468,7 +441,7 @@ export function ReviewConsole({ requestId, initialVerifyRunId }: { requestId?: s
                 </div>}
                 {error && (
                   <div className="it-empty">
-                    <p>Không thể tải danh sách. Hãy thử tải lại.</p>
+                    <p>{t("Không thể tải danh sách. Hãy thử tải lại.")}</p>
                   </div>
                 )}
                 <ul className="it-request-list review-list">
@@ -483,31 +456,31 @@ export function ReviewConsole({ requestId, initialVerifyRunId }: { requestId?: s
                           {request.group ? <Users size={20} aria-hidden="true" /> : displayId(request.id)}
                           <small>
                             {new Date(request.createdAt).toLocaleDateString(
-                              "vi-VN",
+                              t.locale,
                               { timeZone: "Asia/Ho_Chi_Minh" },
                             )}
                           </small>
                         </div>
                         <div className="it-row-subject">
-                          <strong>{request.title}</strong>
-                          <small>{catalog[request.serviceGroup].label}</small>
+                          <strong>{t(request.title)}</strong>
+                          <small>{t(catalog[request.serviceGroup].label)}</small>
                           {request.employeeId && (
-                            <small>Mã nhân viên: {request.employeeId}</small>
+                            <small>{t("Mã nhân viên: ")}{request.employeeId}</small>
                           )}
                           {request.assignedTeam && (
-                            <small>Nơi tiếp nhận: {divisionLabels[request.division ?? "IT"]}</small>
+                            <small>{t("Nơi tiếp nhận: ")}{t(divisionLabels[request.division ?? "IT"])}</small>
                           )}
                           <div className="it-row-tags">
-                            {request.verifyRunId && <Badge>Case Verify</Badge>}
+                            {request.verifyRunId && <Badge>{t("Case Verify")}</Badge>}
                             {request.hasKnowledgeCandidate && (
-                              <Badge tone="warning">Gợi ý tri thức</Badge>
+                              <Badge tone="warning">{t("Gợi ý tri thức")}</Badge>
                             )}
                             {request.uncertaintyClass === "OUT_OF_POLICY" && (
-                              <Badge tone="warning">Ngoài quy định</Badge>
+                              <Badge tone="warning">{t("Ngoài quy định")}</Badge>
                             )}
                             {request.uncertaintyClass ===
                               "AUTHORITY_REQUIRED" && (
-                              <Badge tone="warning">Cần thẩm quyền</Badge>
+                              <Badge tone="warning">{t("Cần thẩm quyền")}</Badge>
                             )}
                           </div>
                         </div>
@@ -520,7 +493,7 @@ export function ReviewConsole({ requestId, initialVerifyRunId }: { requestId?: s
                                 : "neutral"
                           }
                         >
-                          {statusLabels[request.status]}
+                          {t(statusLabels[request.status])}
                         </Badge>
                         <ChevronRight size={18} aria-hidden="true" />
                       </Link>
@@ -534,12 +507,11 @@ export function ReviewConsole({ requestId, initialVerifyRunId }: { requestId?: s
                     variant="secondary"
                     disabled={loading}
                     onClick={() => void refresh(nextCursor)}
-                  >
-                    Tải thêm yêu cầu
-                  </Button>
+                  >{t("Tải thêm yêu cầu")}</Button>
                 </div>
               )}
             </section>
+            {division === "IT" && <IncidentQueue />}
           </>
         )}
         {requestId && selected?.id === requestId ? (
@@ -557,15 +529,11 @@ export function ReviewConsole({ requestId, initialVerifyRunId }: { requestId?: s
         ) : requestId ? (
           error ? (
             <div className="it-recovery">
-              <Button variant="secondary" onClick={() => void loadSelected()}>
-                Thử tải lại yêu cầu
-              </Button>
-              <Link href="/review" className="button secondary">
-                ← Danh sách yêu cầu
-              </Link>
+              <Button variant="secondary" onClick={() => void loadSelected()}>{t("Thử tải lại yêu cầu")}</Button>
+              <Link href="/review" className="button secondary">{t("← Danh sách yêu cầu")}</Link>
             </div>
           ) : (
-            <ContentSkeleton label="Đang tải yêu cầu…" />
+            <ContentSkeleton label={t("Đang tải yêu cầu…")} />
           )
         ) : null}
       </main>

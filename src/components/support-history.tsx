@@ -1,3 +1,5 @@
+"use client";
+import { useT } from "@/lib/i18n";
 import { displayId, statusLabels } from "@/domain/presentation";
 import { labelForField } from "@/domain/catalog";
 import type { SupportRequest, AuditEvent } from "@/domain/contracts";
@@ -10,6 +12,7 @@ export function AssistanceHistory({
   items: SupportRequest["assistance"];
   audience?: "employee" | "reviewer";
 }) {
+  const t = useT();
   return (
     <div className="space-y-4">
       {items.map((item, index) => (
@@ -18,41 +21,41 @@ export function AssistanceHistory({
           audience={audience}
           key={`${item.timestamp}-${index}`}
         >
-          <h2 className="text-lg font-bold">{item.summary}</h2>
+          <h2 className="text-lg font-bold">{t(item.summary)}</h2>
           {audience === "reviewer" && (
-            <p className="my-2 text-xs text-slate-500">
-              {item.source === "cache" || item.answer?.cacheHit
+            <p className="my-2 text-sm text-muted">
+              {t(item.source === "cache" || item.answer?.cacheHit
                 ? "Câu trả lời từ bộ nhớ đệm, đã kiểm tra lại"
                 : item.source === "mock"
                   ? "Hướng dẫn mẫu"
                   : item.source === "openai"
                     ? "Trợ lý giải thích theo tình huống; bước thao tác đã kiểm duyệt"
-                    : "Hướng dẫn an toàn"}{" "}
-              · {new Date(item.timestamp).toLocaleString("vi-VN")}
+                    : "Hướng dẫn an toàn")}{t(" ")}
+              · {new Date(item.timestamp).toLocaleString(t.locale)}
             </p>
           )}
           {item.diagnosis && (
             <section
               className="support-diagnosis"
-              aria-label="Chẩn đoán khả dĩ"
+              aria-label={t("Chẩn đoán khả dĩ")}
             >
-              <h3>Chẩn đoán khả dĩ</h3>
-              <p>{item.diagnosis}</p>
+              <h3>{t("Chẩn đoán khả dĩ")}</h3>
+              <p>{t(item.diagnosis)}</p>
             </section>
           )}
           <h3 className="mt-4 text-base font-bold">
-            {item.potentialFixes
+            {t(item.potentialFixes
               ? "Cách khắc phục có thể thử"
-              : "Các bước hỗ trợ"}
+              : "Các bước hỗ trợ")}
           </h3>
           <ol className="ml-5 list-decimal space-y-3">
             {(item.potentialFixes ?? item.stepByStepInstructions).map(
               (step, stepIndex) => (
                 <li key={step}>
-                  {step}
+                  {t(step)}
                   {item.stepExplanations?.[stepIndex] && (
-                    <p className="mt-1 text-sm text-slate-600">
-                      {item.stepExplanations[stepIndex]}
+                    <p className="mt-1 text-sm text-muted">
+                      {t(item.stepExplanations[stepIndex])}
                     </p>
                   )}
                 </li>
@@ -60,14 +63,13 @@ export function AssistanceHistory({
             )}
           </ol>
           {audience === "reviewer" && (
-            <p className="mt-4 text-sm text-amber-800">{item.warning}</p>
+            <p className="mt-4 text-sm">{t(item.warning)}</p>
           )}
           {audience === "reviewer" && (
-            <p className="mt-2 text-sm">
-              Kết quả mong đợi: {item.expectedResult}
+            <p className="mt-2 text-sm">{t("Kết quả mong đợi: ")}{t(item.expectedResult)}
             </p>
           )}
-          <p className="mt-2 font-semibold">{item.nextQuestion}</p>
+          <p className="mt-2 font-semibold">{t(item.nextQuestion)}</p>
         </AnswerBubble>
       ))}
     </div>
@@ -86,71 +88,79 @@ const progressLabels: Record<string, string> = {
 };
 
 export function RequestProgress({ events }: { events: AuditEvent[] }) {
+  const t = useT();
   return (
-    <ol className="support-timeline space-y-4" aria-label="Tiến trình hỗ trợ">
+    <ol className="support-timeline space-y-4" aria-label={t("Tiến trình hỗ trợ")}>
       {events.map((event) => (
-        <li key={event.id} className="border-l-2 border-line pl-3 text-sm">
+        <li key={event.id} className="text-sm">
           <p className="font-semibold">
-            {progressLabels[event.action] ?? "Đã cập nhật yêu cầu"}
+            {t(progressLabels[event.action] ?? "Đã cập nhật yêu cầu")}
           </p>
-          <time dateTime={event.timestamp} className="text-slate-600">
-            {new Date(event.timestamp).toLocaleString("vi-VN")}
+          <time dateTime={event.timestamp} className="text-muted">
+            {new Date(event.timestamp).toLocaleString(t.locale)}
           </time>
-          <p>{statusLabels[event.afterStatus]}</p>
+          <p>{t(statusLabels[event.afterStatus])}</p>
         </li>
       ))}
     </ol>
   );
 }
 
+const actorLabels: Record<string, string> = {
+  "deterministic-policy": "Bộ quy tắc",
+  "sample-data": "Dữ liệu mẫu",
+  "employee-demo": "Người gửi",
+  "support-reviewer": "Người xử lý",
+  "public-demo-reviewer": "Người xử lý",
+  server: "Hệ thống",
+};
+
 // Staff surfaces only. The sender uses RequestProgress above.
 export function AuditTimeline({ events }: { events: AuditEvent[] }) {
+  const t = useT();
   return (
     <ol className="support-timeline space-y-4">
       {events.map((event) => (
         <li
           key={event.id}
-          className="break-words border-l-2 border-line pl-3 text-sm"
+          className="break-words text-sm"
         >
           <p className="font-semibold">
-            {event.action} · {event.actor}
+            {t(progressLabels[event.action] ?? event.action)} · {t(actorLabels[event.actor] ?? event.actor)}
           </p>
-          <time>{new Date(event.timestamp).toLocaleString("vi-VN")}</time>
+          <time>{new Date(event.timestamp).toLocaleString(t.locale)}</time>
           <p>
-            {event.beforeStatus ? statusLabels[event.beforeStatus] : "—"} →{" "}
-            {statusLabels[event.afterStatus]}
+            {t(event.beforeStatus ? statusLabels[event.beforeStatus] : "—")} →{t(" ")}
+            {t(statusLabels[event.afterStatus])}
           </p>
-          <p>{event.explanation}</p>
+          <p>{t(event.explanation)}</p>
           <details className="mt-2">
-            <summary className="cursor-pointer">
-              Rule, evidence và thông tin còn thiếu
-            </summary>
-            <p>Mã yêu cầu: {displayId(event.requestId)}</p>
+            <summary className="cursor-pointer">{t("Rule, evidence và thông tin còn thiếu")}</summary>
+            <p>{t("Mã yêu cầu: ")}{displayId(event.requestId)} · {event.action} · {event.actor}</p>
             <p>
-              {event.requestKind} · {event.riskLevel} · {event.bucket}
+              {t(event.requestKind)} · {t(event.riskLevel)} · {t(event.bucket)}
             </p>
-            <p>Rules: {event.ruleIds.join(", ") || "Chờ đánh giá"}</p>
-            <p>
-              Thiếu:{" "}
-              {event.missingFields.map(labelForField).join(", ") || "Không"}
+            <p>Rules: {t(event.ruleIds.join(", ") || "Chờ đánh giá")}</p>
+            <p>{t("Thiếu:")}{t(" ")}
+              {t(event.missingFields.map(labelForField).join(", ") || "Không")}
             </p>
             <p>Policy: {event.policyVersion}</p>
             <p>
-              Approval: {event.approvalStatus}
-              {event.approvalReference ? ` · ${event.approvalReference}` : ""}
+              Approval: {t(event.approvalStatus)}
+              {t(event.approvalReference ? ` · ${event.approvalReference}` : "")}
             </p>
             <p>
-              Redaction markers:{" "}
-              {(event.redactions ?? []).join(", ") || "Không"}
+              Redaction markers:{t(" ")}
+              {t((event.redactions ?? []).join(", ") || "Không")}
             </p>
-            <p>Next step: {event.nextStep}</p>
+            <p>Next step: {t(event.nextStep)}</p>
             {(event.questions ?? []).map((question) => (
-              <p key={question}>Câu hỏi: {question}</p>
+              <p key={question}>{t("Câu hỏi: ")}{t(question)}</p>
             ))}
 
             {event.safeEvidence.map((evidence, i) => (
               <p key={i} className="whitespace-pre-wrap">
-                {evidence}
+                {t(evidence)}
               </p>
             ))}
           </details>

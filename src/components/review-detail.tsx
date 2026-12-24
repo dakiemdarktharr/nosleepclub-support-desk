@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { IncidentUpdates } from "./incident-panel";
 import { ReviewDrafts } from "./review-drafts";
@@ -102,6 +103,7 @@ export function ReviewDetail({
   onAct: (action: ReviewAction) => Promise<boolean>;
   onReload: () => Promise<void>;
 }) {
+  const t = useT();
   const [tab, setTab] = useState<Tab>("evidence");
   const [savedAction, setSavedAction] = useState<ReviewAction | null>(null);
   const [recordOpen, setRecordOpen] = useState(false);
@@ -172,17 +174,17 @@ export function ReviewDetail({
           pending || (drafting && action !== "APPROVE") || (needsReason && !reasonReady) || Boolean(block)
         }
         title={
-          block ||
+          t(block ||
           (needsReason && !reasonReady
             ? action === "SEND_MESSAGE"
               ? "Nhập tin nhắn trước khi gửi."
               : "Nhập lý do tối thiểu 8 ký tự để thực hiện."
-            : labels[action])
+            : labels[action]))
         }
         onClick={() => void (composeInformation ? askForInformation() : act(action))}
       >
         <Icon size={16} />
-        {action === "REQUEST_INFORMATION" && information ? "Gửi yêu cầu bổ sung" : labels[action]}
+        {t(action === "REQUEST_INFORMATION" && information ? "Gửi yêu cầu bổ sung" : labels[action])}
       </Button>
     );
   }
@@ -191,15 +193,15 @@ export function ReviewDetail({
       <header className="it-detail-heading">
         <Link href="/review" className="it-back">
           <ArrowLeft size={16} />
-          <span>← Danh sách yêu cầu</span>
+          <span>{t("← Danh sách yêu cầu")}</span>
         </Link>
         <div className="it-detail-title">
           <div>
             <h1>{displayId(request.id)}</h1>
             <p>
-              {canonical
+              {t(canonical
                 ? catalog[canonical.serviceGroup].label
-                : "Yêu cầu hỗ trợ"}
+                : "Yêu cầu hỗ trợ")}
             </p>
           </div>
           <div role="status" className="it-current-status">
@@ -212,11 +214,11 @@ export function ReviewDetail({
                     : "neutral"
               }
             >
-              {statusLabels[request.status]}
+              {t(statusLabels[request.status])}
             </Badge>
-            {savedAction && <small>{savedAction === "SEND_MESSAGE"
+            {savedAction && <small>{t(savedAction === "SEND_MESSAGE"
               ? "Đã gửi tin nhắn vào hồ sơ người gửi. Trạng thái yêu cầu được giữ nguyên."
-              : "Đã lưu quyết định và gửi tin nhắn vào hồ sơ người gửi"}</small>}
+              : "Đã lưu quyết định và gửi tin nhắn vào hồ sơ người gửi")}</small>}
           </div>
         </div>
       </header>
@@ -224,18 +226,18 @@ export function ReviewDetail({
         <div className="it-request-content">
           <section className="it-surface it-intake" aria-labelledby="it-intake-heading">
             <div className="it-section-heading">
-              <h2 id="it-intake-heading" data-guide="reviewer-evidence">Yêu cầu nguyên văn</h2>
-              <small>Đã che thông tin nhạy cảm</small>
+              <h2 id="it-intake-heading" data-guide="reviewer-evidence">{t("Yêu cầu nguyên văn")}</h2>
+              <small>{t("Đã che thông tin nhạy cảm")}</small>
             </div>
-            <p className="it-request-text whitespace-pre-wrap">{request.originalQuestion || request.input.rawText || "Người gửi chọn yêu cầu theo danh mục."}</p>
-            {!request.originalQuestion && !request.input.rawText && <dl className="it-request-fields">{Object.entries(request.input.fields).filter(([key]) => !["employeeId", "department"].includes(key)).map(([key, value]) => <div key={key}><dt>{labelForField(key)}</dt><dd>{optionName(value)}</dd></div>)}</dl>}
+            <p className="it-request-text whitespace-pre-wrap">{t.exact(request.originalQuestion || request.input.rawText || "Người gửi chọn yêu cầu theo danh mục.")}</p>
+            {!request.originalQuestion && !request.input.rawText && <dl className="it-request-fields">{Object.entries(request.input.fields).filter(([key]) => !["employeeId", "department"].includes(key)).map(([key, value]) => <div key={key}><dt>{t(labelForField(key))}</dt><dd>{t(optionName(value))}</dd></div>)}</dl>}
           </section>
           <ReviewSummary key={request.id} id={request.id} version={request.version} />
-          {!!request.sharedReplies?.length && <section className="it-surface it-intake" aria-label="Phản hồi chung">
-            <h2>Phản hồi chung</h2>
+          {!!request.sharedReplies?.length && <section className="it-surface it-intake" aria-label={t("Phản hồi chung")}>
+            <h2>{t("Phản hồi chung")}</h2>
             <ol className="reviewer-messages">{request.sharedReplies.map(reply => <li key={reply.id}>
-              <time dateTime={reply.timestamp}>{new Date(reply.timestamp).toLocaleString("vi-VN")}</time>
-              <p className="whitespace-pre-wrap">{reply.text}</p>
+              <time dateTime={reply.timestamp}>{new Date(reply.timestamp).toLocaleString(t.locale)}</time>
+              <p className="whitespace-pre-wrap">{t(reply.text)}</p>
             </li>)}</ol>
           </section>}
           <ReviewDrafts key={`${request.id}:${request.version}`} id={request.id} version={request.version} disabled={pending || drafting} onChoose={text => { setReason(text); setInformation(null); }} />
@@ -243,35 +245,33 @@ export function ReviewDetail({
         <aside
           className="it-action-panel it-surface"
           id="review-actions"
-          aria-label="Thao tác xử lý"
+          aria-label={t("Thao tác xử lý")}
         >
           <fieldset disabled={pending}>
-            <legend>Thao tác xử lý</legend>
+            <legend>{t("Thao tác xử lý")}</legend>
             {approveBlock && (
               <div className="it-block-notice">
                 <ShieldAlert size={17} />
-                <span>{approveBlock}{canReview(request.status, "SEND_MESSAGE") && " Bạn vẫn có thể gửi tin nhắn cho người gửi bên dưới."}</span>
+                <span>{t(approveBlock)}{t(canReview(request.status, "SEND_MESSAGE") && " Bạn vẫn có thể gửi tin nhắn cho người gửi bên dưới.")}</span>
               </div>
             )}
-            <label className="it-reason">
-              Tin nhắn cho người gửi
-              <Textarea
+            <label className="it-reason">{t("Tin nhắn cho người gửi")}<Textarea
                 disabled={drafting}
                 rows={reason.length > 300 ? 8 : 3}
                 maxLength={REVIEW_MESSAGE_MAX_LENGTH}
                 value={reason}
                 data-guide="reviewer-reason"
-                placeholder="Chọn gợi ý hoặc nhập tin nhắn…"
+                placeholder={t("Chọn gợi ý hoặc nhập tin nhắn…")}
                 onChange={(event) => setReason(event.target.value)}
               />
             </label>
-            {drafting && <p role="status">Đang soạn tin nhắn hỏi thông tin còn thiếu…</p>}
-            {draftError && <p role="alert">{draftError}</p>}
-            {information && <p role="status" className="it-field-hint">{information.source === "openai" ? `Bản nháp từ ${information.model || "AI"}` : information.source === "mock" ? "Bản nháp mô phỏng" : "Mẫu hỏi bổ sung dự phòng"}. Bạn có thể sửa trước khi gửi.</p>}
+            {drafting && <p role="status">{t("Đang soạn tin nhắn hỏi thông tin còn thiếu…")}</p>}
+            {draftError && <p role="alert">{t(draftError)}</p>}
+            {information && <p role="status" className="it-field-hint">{t(information.source === "openai" ? `Bản nháp từ ${information.model || "AI"}` : information.source === "mock" ? "Bản nháp mô phỏng" : "Mẫu hỏi bổ sung dự phòng")}{t(". Bạn có thể sửa trước khi gửi.")}</p>}
             <div data-guide="reviewer-actions">
               <div className="it-primary-actions">
                 {actionButton("SEND_MESSAGE", "primary")}
-                <p className="it-field-hint">Tin nhắn hiện trên trang theo dõi của người gửi; gửi tin nhắn không thay đổi trạng thái yêu cầu.</p>
+                <p className="it-field-hint">{t("Tin nhắn hiện trên trang theo dõi của người gửi; gửi tin nhắn không thay đổi trạng thái yêu cầu.")}</p>
                 {actionButton("APPROVE")}
                 {actionButton("REQUEST_INFORMATION")}
               </div>
@@ -285,33 +285,29 @@ export function ReviewDetail({
                 {actionButton("STOP", "danger")}
               </div>
               <div className="it-override">
-                <label>
-                  Trạng thái sau điều chỉnh
-                  <select
+                <label>{t("Trạng thái sau điều chỉnh")}<select
                     disabled={drafting}
                     value={target}
                     onChange={(event) =>
                       setTarget(event.target.value as RequestStatus)
                     }
                   >
-                    <option value="NEEDS_INFORMATION">
-                      Cần bổ sung thông tin
-                    </option>
-                    <option value="REJECTED">Từ chối</option>
-                    <option value="APPROVED_BY_HUMAN">Đã duyệt</option>
+                    <option value="NEEDS_INFORMATION">{t("Cần bổ sung thông tin")}</option>
+                    <option value="REJECTED">{t("Từ chối")}</option>
+                    <option value="APPROVED_BY_HUMAN">{t("Đã duyệt")}</option>
                   </select>
                 </label>
                 {actionButton("OVERRIDE")}
                 {blockedReason(request, "OVERRIDE", target) && (
                   <p className="it-field-hint">
-                    {blockedReason(request, "OVERRIDE", target)}
+                    {t(blockedReason(request, "OVERRIDE", target))}
                   </p>
                 )}
               </div>
             </div>
           </fieldset>
           <Button variant="quiet" data-guide="reviewer-history" aria-expanded={recordOpen} aria-controls="review-full-record" onClick={() => setRecordOpen(value => !value)}>
-            {recordOpen ? "Ẩn hồ sơ chi tiết" : "Xem lịch sử & bằng chứng"}
+            {t(recordOpen ? "Ẩn hồ sơ chi tiết" : "Xem lịch sử & bằng chứng")}
           </Button>
           <Button
             className="it-reload"
@@ -319,12 +315,10 @@ export function ReviewDetail({
             disabled={pending}
             onClick={() => void onReload()}
           >
-            <RefreshCw size={14} />
-            Tải lại hồ sơ
-          </Button>
+            <RefreshCw size={14} />{t("Tải lại hồ sơ")}</Button>
         </aside>
-        <section id="review-full-record" hidden={!recordOpen} className="it-record it-surface" aria-label="Hồ sơ xử lý">
-          <div role="tablist" aria-label="Thông tin hồ sơ" className="it-tabs">
+        <section id="review-full-record" hidden={!recordOpen} className="it-record it-surface" aria-label={t("Hồ sơ xử lý")}>
+          <div role="tablist" aria-label={t("Thông tin hồ sơ")} className="it-tabs">
             {tabs.map((item, index) => (
               <button
                 key={item.id}
@@ -337,7 +331,7 @@ export function ReviewDetail({
                 onKeyDown={(event) => selectTab(event, index)}
               >
                 <item.icon size={16} />
-                <span>{item.label}</span>
+                <span>{t(item.label)}</span>
                 {item.id === "history" && (
                   <small>{request.events.length}</small>
                 )}
@@ -352,21 +346,21 @@ export function ReviewDetail({
             tabIndex={0}
             className="it-tab-content"
           >
-            <h2>Thông tin đối chiếu</h2>
+            <h2>{t("Thông tin đối chiếu")}</h2>
             <IncidentUpdates incident={request.incident} />
-            {request.supportNeed && <p className="it-field-hint">{request.supportNeed.note} Lượt báo còn vướng: {request.supportNeed.reportedFailedRounds}. Không tự tăng ưu tiên.</p>}
+            {request.supportNeed && <p className="it-field-hint">{t(request.supportNeed.note)}{t(" Lượt báo còn vướng: ")}{request.supportNeed.reportedFailedRounds}{t(". Không tự tăng ưu tiên.")}</p>}
             <dl className="it-request-fields">
-              {request.input.requesterMode === "guest" && request.input.guestDepartment && <div><dt>Phòng ban giả lập (phiên khách)</dt><dd>{optionName(request.input.guestDepartment)} · Không xác minh danh tính</dd></div>}
+              {request.input.requesterMode === "guest" && request.input.guestDepartment && <div><dt>{t("Phòng ban giả lập (phiên khách)")}</dt><dd>{t(optionName(request.input.guestDepartment))}{t(" · Không xác minh danh tính")}</dd></div>}
               {Object.entries(request.input.fields).map(([key, value]) => (
                 <div key={key}>
-                  <dt>{labelForField(key)}</dt>
-                  <dd>{optionName(value)}</dd>
+                  <dt>{t(labelForField(key))}</dt>
+                  <dd>{t(optionName(value))}</dd>
                 </div>
               ))}
               <div>
-                <dt>Tiếp nhận lúc</dt>
+                <dt>{t("Tiếp nhận lúc")}</dt>
                 <dd>
-                  {new Date(request.createdAt).toLocaleString("vi-VN", {
+                  {new Date(request.createdAt).toLocaleString(t.locale, {
                     timeZone: "Asia/Ho_Chi_Minh",
                   })}
                 </dd>
@@ -376,111 +370,101 @@ export function ReviewDetail({
             {request.knowledgeCandidate && (
               <section
                 className="it-knowledge-candidate"
-                aria-label="Gợi ý tri thức chờ rà soát"
+                aria-label={t("Gợi ý tri thức chờ rà soát")}
               >
-                <h3>Gợi ý tri thức · chờ rà soát</h3>
+                <h3>{t("Gợi ý tri thức · chờ rà soát")}</h3>
                 <p>
-                  <strong>Vấn đề:</strong> {request.knowledgeCandidate.symptom}
+                  <strong>{t("Vấn đề:")}</strong> {t(request.knowledgeCandidate.symptom)}
                 </p>
                 <p>
-                  <strong>Phản hồi:</strong>{" "}
-                  {request.knowledgeCandidate.employeeFeedback}
+                  <strong>{t("Phản hồi:")}</strong>{t(" ")}
+                  {t(request.knowledgeCandidate.employeeFeedback)}
                 </p>
-                <p>{request.knowledgeCandidate.answerSummary}</p>
+                <p>{t(request.knowledgeCandidate.answerSummary)}</p>
                 {!!request.knowledgeCandidate.steps.length && (
                   <ol className="list-decimal pl-5">
                     {request.knowledgeCandidate.steps.map((step, index) => (
-                      <li key={index}>{step}</li>
+                      <li key={index}>{t(step)}</li>
                     ))}
                   </ol>
                 )}
-                <p className="it-field-hint">
-                  Đề xuất này chưa được thêm vào kho tri thức. Người phụ trách
-                  cần kiểm tra nguồn và biên tập thành revision được duyệt theo
-                  hướng dẫn quản trị knowledge.
-                </p>
+                <p className="it-field-hint">{t("Đề xuất này chưa được thêm vào kho tri thức. Người phụ trách cần kiểm tra nguồn và biên tập thành revision được duyệt theo hướng dẫn quản trị knowledge.")}</p>
               </section>
             )}
             {decision && canonical ? (
               <>
                 <dl className="it-evidence-grid">
                   <div>
-                    <dt>Nhu cầu đã hiểu</dt>
-                    <dd>{intentName(canonical.intentLabel)}</dd>
+                    <dt>{t("Nhu cầu đã hiểu")}</dt>
+                    <dd>{t(intentName(canonical.intentLabel))}</dd>
                   </div>
                   <div>
-                    <dt>Nhóm tiếp nhận</dt>
-                    <dd>{divisionLabels[requestDivision(request)]}</dd>
+                    <dt>{t("Nhóm tiếp nhận")}</dt>
+                    <dd>{t(divisionLabels[requestDivision(request)])}</dd>
                   </div>
                   <div>
-                    <dt>Quy tắc áp dụng</dt>
-                    <dd>{decision.ruleIds.join(", ") || "Chưa có"}</dd>
+                    <dt>{t("Quy tắc áp dụng")}</dt>
+                    <dd>{t(decision.ruleIds.join(", ") || "Chưa có")}</dd>
                   </div>
                   <div>
-                    <dt>Thông tin còn thiếu</dt>
+                    <dt>{t("Thông tin còn thiếu")}</dt>
                     <dd>
-                      {decision.missingFields.map(labelForField).join(", ") ||
-                        "Không"}
+                      {t(decision.missingFields.map(labelForField).join(", ") ||
+                        "Không")}
                     </dd>
                   </div>
                   <div>
-                    <dt>Mức rủi ro / nhóm</dt>
+                    <dt>{t("Mức rủi ro / nhóm")}</dt>
                     <dd>
-                      {decision.riskLevel} / {decision.bucket}
+                      {t(decision.riskLevel)} / {t(decision.bucket)}
                     </dd>
                   </div>
                   <div>
-                    <dt>Dấu hiệu rủi ro</dt>
+                    <dt>{t("Dấu hiệu rủi ro")}</dt>
                     <dd>
-                      {canonical.riskSignals.join(", ") || "Không phát hiện"}
+                      {t(canonical.riskSignals.join(", ") || "Không phát hiện")}
                     </dd>
                   </div>
                 </dl>
                 {canonical.evidence.length > 0 && (
                   <div className="it-evidence-quotes">
-                    <h3>Bằng chứng từ yêu cầu</h3>
+                    <h3>{t("Bằng chứng từ yêu cầu")}</h3>
                     {canonical.evidence.map((item, index) => (
                       <blockquote key={index}>
-                        <strong>{labelForField(item.field)}</strong>
-                        <p>{item.quote}</p>
+                        <strong>{t(labelForField(item.field))}</strong>
+                        <p>{t(item.quote)}</p>
                       </blockquote>
                     ))}
                   </div>
                 )}
-                <p className="it-policy-version">
-                  Phiên bản chính sách: {decision.policyVersion}
+                <p className="it-policy-version">{t("Phiên bản chính sách: ")}{decision.policyVersion}
                 </p>
               </>
             ) : (
-              <p>
-                Chưa có kết quả đánh giá. Tải lại hồ sơ để kiểm tra cập nhật.
-              </p>
+              <p>{t("Chưa có kết quả đánh giá. Tải lại hồ sơ để kiểm tra cập nhật.")}</p>
             )}
-            <section className="space-y-4" aria-label="Chẩn đoán nội bộ">
-              <h3>Phân tích dành cho nhân viên hỗ trợ</h3>
+            <section className="space-y-4" aria-label={t("Chẩn đoán nội bộ")}>
+              <h3>{t("Phân tích dành cho nhân viên hỗ trợ")}</h3>
               {request.intakeSentiment ? (
                 <SentimentPreview assessment={request.intakeSentiment} />
               ) : (
-                <p className="text-sm text-slate-600">
-                  Hồ sơ này chưa lưu phân tích cảm xúc khi tiếp nhận.
-                </p>
+                <p className="text-sm text-muted">{t("Hồ sơ này chưa lưu phân tích cảm xúc khi tiếp nhận.")}</p>
               )}
               {request.feedback
                 .filter((item) => item.sentimentAssessment)
                 .map((item, index) => (
                   <div key={`${item.timestamp}-${index}`}>
-                    <p className="text-sm text-slate-600">
-                      Phản hồi lúc{" "}
-                      {new Date(item.timestamp).toLocaleString("vi-VN")}
+                    <p className="text-sm text-muted">{t("Phản hồi lúc")}{t(" ")}
+                      {new Date(item.timestamp).toLocaleString(t.locale)}
                     </p>
                     <SentimentPreview assessment={item.sentimentAssessment!} />
                   </div>
                 ))}
             </section>
             <details className="it-reference">
-              <summary>Mã đối chiếu kỹ thuật</summary>
+              <summary>{t("Mã đối chiếu kỹ thuật")}</summary>
               <p>
-                {displayId(request.id)} · phiên bản {request.version}
+                {displayId(request.id)}{t(" · phiên bản ")}{request.version}
               </p>
             </details>
           </div>
@@ -492,15 +476,15 @@ export function ReviewDetail({
             tabIndex={0}
             className="it-tab-content"
           >
-            <h2>Hướng dẫn đã gửi</h2>
+            <h2>{t("Hướng dẫn đã gửi")}</h2>
             {!request.assistance.length && (
-              <p>Chưa gửi hướng dẫn tự thực hiện cho yêu cầu này.</p>
+              <p>{t("Chưa gửi hướng dẫn tự thực hiện cho yêu cầu này.")}</p>
             )}
             <AssistanceHistory items={request.assistance} audience="reviewer" />
             {request.stepExplanations?.map((item, index) => (
               <div className="it-step-explanation" key={index}>
-                <h3>Giải thích bước {item.step + 1}</h3>
-                <p>{item.text}</p>
+                <h3>{t("Giải thích bước ")}{item.step + 1}</h3>
+                <p>{t(item.text)}</p>
               </div>
             ))}
           </div>
@@ -513,7 +497,7 @@ export function ReviewDetail({
             className="it-tab-content"
           >
             <div id="request-audit">
-              <h2>Lịch sử xử lý</h2>
+              <h2>{t("Lịch sử xử lý")}</h2>
               <AuditTimeline events={request.events} />
             </div>
           </div>

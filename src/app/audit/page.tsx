@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/lib/i18n";
 import { ContentSkeleton } from "@/components/loading-feedback";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuditEvent, ResultPage } from "@/domain/contracts";
@@ -7,6 +8,7 @@ import { Alert, Button, Card, Input } from "@/components/ui";
 import { AuditTimeline } from "@/components/support-history";
 import { StaffWorkspace } from "@/components/staff-workspace";
 export default function AuditPage() {
+  const t = useT();
   const sequence = useRef(0),
     [events, setEvents] = useState<AuditEvent[]>([]),
     [query, setQuery] = useState(""),
@@ -88,27 +90,18 @@ export default function AuditPage() {
       <main className="it-content space-y-6">
         <header className="it-page-heading">
           <div>
-            <p className="eyebrow">LỊCH SỬ XỬ LÝ</p>
-            <h1>Mỗi quyết định, một dấu vết.</h1>
+            <h1>{t("Lịch sử xử lý")}</h1>
           </div>
         </header>
-        <p>
-          Tìm bằng mã nhân viên, nội dung hoặc mã yêu cầu. Các trang tiếp theo giữ lại khả năng
-          tìm hồ sơ cũ; case Verify có bộ lọc riêng.
-        </p>
         {metrics && (
           <Card>
-            <dl className="audit-metrics" aria-label="Tổng quan hồ sơ demo">
+            <dl className="audit-metrics" aria-label={t("Tổng quan hồ sơ demo")}>
               {[
                 ["Tổng hồ sơ", metrics.total], ["Đã tự giải quyết", metrics.resolvedFeedback],
                 ["Chuyển người", metrics.handoffs], ["Lỗi trợ lý", metrics.modelFailures],
                 ["Chờ xử lý", metrics.pendingReview],
-              ].map(([label, count]) => <div key={label}><dt>{label}</dt><dd>{count}</dd></div>)}
+              ].map(([label, count]) => <div key={label}><dt>{t(String(label))}</dt><dd>{count}</dd></div>)}
             </dl>
-            <p className="text-sm">
-              Tổng số dữ liệu demo đã lưu, gồm Verify; không phải kết quả đo trên
-              người dùng thật.
-            </p>
           </Card>
         )}
         <form
@@ -118,61 +111,53 @@ export default function AuditPage() {
           }}
           className="audit-filters"
         >
-          <label>
-            Nội dung hoặc mã yêu cầu
-            <Input
+          <label>{t("Nội dung hoặc mã yêu cầu")}<Input
               maxLength={200}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Ví dụ: VPN hoặc HT-AB12CD34"
+              placeholder={t("Ví dụ: VPN hoặc HT-AB12CD34")}
             />
           </label>
-          <label>
-            Mã nhân viên
-            <Input
+          <label>{t("Mã nhân viên")}<Input
               maxLength={32}
               value={employeeId}
               onChange={(e) => setEmployeeId(e.target.value)}
-              placeholder="Nhập mã nhân viên"
+              placeholder={t("Nhập mã nhân viên")}
             />
           </label>
-          <label>
-            Nguồn dữ liệu
-            <select value={origin} onChange={(e) => setOrigin(e.target.value)}>
-              <option value="support">Người dùng gửi</option>
-              <option value="verify">Case Verify</option>
-              <option value="all">Tất cả</option>
+          <label>{t("Nguồn dữ liệu")}<select value={origin} onChange={(e) => setOrigin(e.target.value)}>
+              <option value="support">{t("Người dùng gửi")}</option>
+              <option value="verify">{t("Case Verify")}</option>
+              <option value="all">{t("Tất cả")}</option>
             </select>
           </label>
-          <Button disabled={pending}>Lọc / tải lại</Button>
+          <Button disabled={pending}>{t("Lọc / tải lại")}</Button>
         </form>
-        {metricsError && <Alert tone="error">{metricsError}</Alert>}
-        {error && <Alert tone="error">{error}</Alert>}
+        {metricsError && <Alert tone="error">{t(metricsError)}</Alert>}
+        {error && <Alert tone="error">{t(error)}</Alert>}
         <Card aria-busy={pending}>
           <p role="status">
-            {pending ? "Đang tải lịch sử…" : `${events.length}/${total} sự kiện`}
+            {t(pending ? "Đang tải lịch sử…" : `${events.length}/${total} sự kiện`)}
           </p>
           {pending && !events.length && <div aria-hidden="true"><ContentSkeleton compact /></div>}
           {events.length ? (
             <div
               className="it-contained-scroll"
               role="region"
-              aria-label="Danh sách sự kiện xử lý"
+              aria-label={t("Danh sách sự kiện xử lý")}
               tabIndex={0}
             >
               <AuditTimeline events={events} />
             </div>
           ) : (
-            !pending && !error && <p>Chưa có sự kiện phù hợp.</p>
+            !pending && !error && <p>{t("Chưa có sự kiện phù hợp.")}</p>
           )}
           {cursor && (
             <Button
               disabled={pending}
               variant="secondary"
               onClick={() => void load(cursor)}
-            >
-              Tải thêm lịch sử
-            </Button>
+            >{t("Tải thêm lịch sử")}</Button>
           )}
         </Card>
       </main>

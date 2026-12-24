@@ -10,7 +10,14 @@ export default defineConfig({
   reporter: [["list"], ["json", { outputFile: "artifacts/e2e-results.json" }]],
   use: {
     baseURL: "http://127.0.0.1:3227",
+    // The specs read the Vietnamese wording; visitors get English unless they switch.
+    storageState: {
+      cookies: [{ name: "vng-lang", value: "vi", domain: "127.0.0.1", path: "/", expires: -1, httpOnly: false, secure: false, sameSite: "Lax" }],
+      origins: [{ origin: "http://127.0.0.1:3227", localStorage: [] }],
+    },
     trace: "retain-on-failure",
+    // Set to "chrome" to use an installed Chrome instead of the bundled browser.
+    channel: process.env.PLAYWRIGHT_CHANNEL,
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },

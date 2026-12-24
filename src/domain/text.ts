@@ -718,12 +718,12 @@ export function safeDeterministicGuidance(input: SupportInput, baseline: Canonic
       !/\b(?:server|service|pod|cluster|workload|database)\b/.test(text);
   }
   const symptomPatterns: Partial<Record<string, RegExp>> = {
-    DEVICE_PRINTER: /\b(?:printer|may in)\b.{0,60}\b(?:ket giay|loi|error|jam|jammed|not print|khong in|offline|khong hoat dong)\b/,
-    VPN_NOT_CONNECTING: /\bvpn\b.{0,60}\b(?:ngat ket noi|khong ket noi|not connect|disconnect|disconnecting|disconnected|connection drops|loi|error|fail|timeout|timed out)\b/,
+    DEVICE_PRINTER: /\b(?:printer|may in)\b.{0,60}\b(?:ket giay|loi|error|jam|jammed|not print|(?:won|doesn).t print|khong in|offline|khong hoat dong)\b/,
+    VPN_NOT_CONNECTING: /\bvpn\b.{0,60}\b(?:ngat ket noi|khong ket noi|not connect|not connecting|(?:won|can|doesn|isn).t connect|disconnect|disconnecting|disconnected|connection drops|loi|error|fail|timeout|timed out)\b/,
     VPN_LOGIN: /\bvpn\b.{0,60}\b(?:authentication failed|sai mat khau|dang nhap that bai)\b/,
-    WIFI_NOT_WORKING: /\b(?:wifi|wi fi)\b.{0,60}\b(?:khong ket noi|khong hoat dong|not work|not working|not connect|loi|error|disconnect|disconnecting)\b/,
+    WIFI_NOT_WORKING: /\b(?:wifi|wi fi)\b.{0,60}\b(?:khong ket noi|khong hoat dong|not work|not working|not connect|(?:won|can|doesn|isn).t (?:connect|connecting|work|working)|loi|error|disconnect|disconnecting)\b/,
     DEVICE_FREEZE: /\b(?:may|laptop|computer|device)\b.{0,60}\b(?:bi treo|bi do|freeze|frozen|hangs|not responding|sap nguon|mat nguon)\b/,
-    DEVICE_WONT_BOOT: /\b(?:may|laptop|computer|device)\b.{0,60}\b(?:khong bat|khong khoi dong|won.t boot|won.t start|boot loop)\b/,
+    DEVICE_WONT_BOOT: /\b(?:may|laptop|computer|device)\b.{0,60}\b(?:khong bat|khong khoi dong|won.t boot|won.t start|won.t turn on|boot loop)\b/,
   };
   return symptomPatterns[baseline.intentLabel]?.test(text) ?? false;
 }
@@ -776,7 +776,7 @@ function classifyFallback(text: string): [ServiceGroup, string, RequestKind] {
     return ["DEVICE_BOOT", "DEVICE_RESET_GUIDANCE", "GUIDANCE"];
   if (/freeze|frozen|bi treo|bi do|hangs|not responding/.test(text))
     return ["DEVICE_BOOT", "DEVICE_FREEZE", "SAFE_DIAGNOSTIC"];
-  if (/won.t boot|won.t start|khong (?:bat|khoi dong)|boot loop/.test(text))
+  if (/won.t boot|won.t start|won.t turn on|khong (?:bat|khoi dong)|boot loop/.test(text))
     return ["DEVICE_BOOT", "DEVICE_WONT_BOOT", "SAFE_DIAGNOSTIC"];
   if (/printer|may in/.test(text))
     return ["DEVICE_BOOT", "DEVICE_PRINTER", "SAFE_DIAGNOSTIC"];
@@ -898,21 +898,21 @@ function classify(text: string): [ServiceGroup, string, RequestKind] {
       group: "NETWORK_VPN",
       label: "VPN_NOT_CONNECTING",
       pattern:
-        /\bvpn\b.{0,30}(?:not connect|khong ket noi|ngat ket noi|disconnect|connection drops|loi|fail|timeout|timed out)|(?:loi|khong ket noi|cannot connect to).{0,15}\bvpn\b/,
+        /\bvpn\b.{0,30}(?:not connect|(?:won|can|doesn|isn).t connect|khong ket noi|ngat ket noi|disconnect|connection drops|loi|fail|timeout|timed out)|(?:loi|khong ket noi|(?:cannot|can.t) connect to).{0,15}\bvpn\b/,
     },
     {
       score: 2,
       group: "NETWORK_VPN",
       label: "WIFI_NOT_WORKING",
       pattern:
-        /\b(?:wi fi|wifi)\b.{0,30}(?:not work|not connect|khong|loi)|(?:khong ket noi|cannot connect to).{0,15}\b(?:wi fi|wifi)\b/,
+        /\b(?:wi fi|wifi)\b.{0,30}(?:not work|not connect|(?:won|can|doesn|isn).t (?:connect|work)|khong|loi)|(?:khong ket noi|(?:cannot|can.t) connect to).{0,15}\b(?:wi fi|wifi)\b/,
     },
     {
       score: 2,
       group: "DEVICE_BOOT",
       label: "DEVICE_PRINTER",
       pattern:
-        /(?:printer|may in).{0,30}(?:loi|error|not print|khong in|ket giay)/,
+        /(?:printer|may in).{0,30}(?:loi|error|not print|(?:won|doesn).t print|khong in|ket giay)/,
     },
     {
       score: 2,

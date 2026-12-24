@@ -1,31 +1,36 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { cookies } from "next/headers";
+import { ExchangeStage } from "@/components/exchange/exchange-stage";
+import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
 import { JudgeGuide } from "@/components/judge-guide";
-import { RouteTransition } from "@/components/route-transition";
+import { LanguageProvider } from "@/lib/i18n";
 import "./globals.css";
 
-const nunito = localFont({
-  src: "./fonts/Nunito.ttf",
-  variable: "--font-nunito",
-  weight: "200 1000",
-  display: "swap",
-});
+const nunito = localFont({ src: "./fonts/Nunito.woff2", variable: "--font-nunito", weight: "200 1000", display: "swap" });
+const baloo = localFont({ src: "./fonts/Baloo2.woff2", variable: "--font-baloo", weight: "400 800", display: "swap" });
 export const metadata: Metadata = {
-  title: "VNG Support Desk | Trợ lý hỗ trợ",
-  description:
-    "Hỗ trợ công việc, công nghệ, thương mại và nhân sự với AI, nguồn tham khảo và quy trình xử lý rõ ràng.",
+  title: "VNG Support | Navi puts you through",
+  description: "Tell Navi what's wrong. It finds the right team, answers with sources and leaves risky decisions to a person.",
 };
+export const viewport: Viewport = { themeColor: "#e8ebed" };
 
-export default function RootLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
+// Runs before the first paint, so a returning visitor never sees the opening screen again.
+const markVisited = `try{if(sessionStorage.getItem("vng-visited"))document.documentElement.dataset.visited=""}catch(e){}`;
+
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const lang = (await cookies()).get("vng-lang")?.value === "vi" ? "vi" : "en";
   return (
-    <html lang="vi" className={nunito.variable}>
+    <html lang={lang} className={`${nunito.variable} ${baloo.variable}`} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: markVisited }} /></head>
       <body>
-        <RouteTransition>
-          <JudgeGuide><Header />{children}</JudgeGuide>
-        </RouteTransition>
+        <LanguageProvider initial={lang}>
+          <ExchangeStage />
+          <div id="site" className="site">
+            <JudgeGuide><Header />{children}<Footer /></JudgeGuide>
+          </div>
+        </LanguageProvider>
       </body>
     </html>
   );

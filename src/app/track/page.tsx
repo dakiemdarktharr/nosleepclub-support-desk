@@ -1,18 +1,19 @@
 "use client";
+import { useT } from "@/lib/i18n";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { RailPage } from "@/components/rail-page";
 import { Alert, Button, Card, Input } from "@/components/ui";
 import { GuestRequestHistory } from "@/components/guest-request-history";
 export default function TrackPage() {
+  const t = useT();
   const [value, setValue] = useState(""),
     [error, setError] = useState("");
   const router = useRouter();
   return (
-    <main className="page page-narrow">
-      <h1>Theo dõi yêu cầu</h1>
-      <GuestRequestHistory />
+    <RailPage>
+      <h1>{t("Theo dõi yêu cầu")}</h1>
       <Card>
-        <p>Dán liên kết theo dõi hoặc mã đầy đủ đã nhận sau khi gửi.</p>
         <form
           className="space-y-4"
           onSubmit={(event) => {
@@ -29,9 +30,7 @@ export default function TrackPage() {
               );
           }}
         >
-          <label>
-            Liên kết hoặc mã yêu cầu
-            <Input
+          <label>{t("Liên kết hoặc mã yêu cầu")}<Input
               value={value}
               onChange={(event) => {
                 setValue(event.target.value);
@@ -40,10 +39,11 @@ export default function TrackPage() {
               required
             />
           </label>
-          {error && <Alert tone="error">{error}</Alert>}
-          <Button>Theo dõi</Button>
+          {error && <Alert tone="error">{t(error)}</Alert>}
+          <Button>{t("Theo dõi")}</Button>
         </form>
       </Card>
-    </main>
+      <GuestRequestHistory />
+    </RailPage>
   );
 }

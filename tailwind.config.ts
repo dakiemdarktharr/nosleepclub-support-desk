@@ -6,9 +6,12 @@ const config: Config = {
     extend: {
       colors: {
         ink: "#202124",
-        paper: "#fafaf8",
-        line: "#e3e5e8",
+        paper: "#e8ebed",
+        line: "#d3d8dc",
         accent: "#ad390d",
+        muted: "#555b63",
+        good: "#1d6b45",
+        bad: "#b42318",
       },
       boxShadow: {
         card: "0 4px 24px #20212408",

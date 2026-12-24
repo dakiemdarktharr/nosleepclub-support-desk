@@ -1,10 +1,12 @@
 "use client";
 
+import { useT } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { QRCodeCanvas } from "qrcode.react";
 import { QrCode } from "lucide-react";
 
 export function SiteAccess() {
+  const t = useT();
   const dialog = useRef<HTMLDialogElement>(null);
   const urlField = useRef<HTMLInputElement>(null);
   const [url, setUrl] = useState("");
@@ -40,7 +42,7 @@ export function SiteAccess() {
       setUrl(new URL("/", window.location.origin).href);
       setMessage("");
       setOpen(true);
-    }}><QrCode size={20} aria-hidden="true" /> URL / QR</button>
+    }}><QrCode size={20} aria-hidden="true" />{t("Mở trên điện thoại")}</button>
     <dialog ref={dialog} className="site-access-modal" aria-labelledby="site-access-title" onCancel={(event) => {
       event.preventDefault(); setOpen(false);
     }} onKeyDown={(event) => {
@@ -50,19 +52,19 @@ export function SiteAccess() {
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     }}>
-      <h2 id="site-access-title">Mở website trên điện thoại</h2>
-      <p>Mở Camera hoặc ứng dụng quét QR, hướng vào mã bên dưới rồi chạm liên kết. Bạn sẽ đến màn hình chọn <strong>người gửi yêu cầu</strong> hoặc <strong>human reviewer</strong>.</p>
-      {url && <div className="site-qr" role="img" aria-label="Mã QR mở màn hình chọn vai trò">
+      <h2 id="site-access-title">{t("Mở website trên điện thoại")}</h2>
+      <p>{t("Mở Camera hoặc ứng dụng quét QR, hướng vào mã bên dưới rồi chạm liên kết. Bạn sẽ đến màn hình chọn ")}<strong>{t("người gửi yêu cầu")}</strong>{t(" hoặc ")}<strong>{t("người xử lý")}</strong>.</p>
+      {url && <div className="site-qr" role="img" aria-label={t("Mã QR mở màn hình chọn vai trò")}>
         <QRCodeCanvas value={url} size={256} level="M" marginSize={4} />
       </div>}
-      <label className="field">URL website<input ref={urlField} value={url} readOnly onFocus={(event) => event.target.select()} /></label>
-      {url && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(url).hostname) && <p className="notice">Đây là địa chỉ trên máy hiện tại. Để quét từ điện thoại, mở website bằng đường dẫn đã triển khai hoặc địa chỉ mạng mà điện thoại truy cập được.</p>}
+      <label className="field">URL<input ref={urlField} value={url} readOnly onFocus={(event) => event.target.select()} /></label>
+      {url && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(url).hostname) && <p className="notice">{t("Đây là địa chỉ trên máy hiện tại. Để quét từ điện thoại, mở website bằng đường dẫn đã triển khai hoặc địa chỉ mạng mà điện thoại truy cập được.")}</p>}
       <div className="site-access-actions">
-        <button className="button primary" onClick={copyUrl}>Sao chép URL</button>
-        <a className="button secondary" href={url || "/"}>Mở màn hình chọn vai trò</a>
-        <button className="button secondary" onClick={() => setOpen(false)}>Đóng</button>
+        <button className="button primary" onClick={copyUrl}>{t("Sao chép URL")}</button>
+        <a className="button secondary" href={url || "/"}>{t("Mở màn hình chọn vai trò")}</a>
+        <button className="button secondary" onClick={() => setOpen(false)}>{t("Đóng")}</button>
       </div>
-      <p role="status" className="site-access-status">{message}</p>
+      <p role="status" className="site-access-status">{t(message)}</p>
     </dialog>
   </>;
 }

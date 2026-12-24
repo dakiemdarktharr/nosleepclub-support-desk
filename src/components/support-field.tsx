@@ -1,3 +1,5 @@
+"use client";
+import { useT } from "@/lib/i18n";
 import { fieldOptions, labelForField } from "@/domain/catalog";
 import { optionName } from "@/domain/presentation";
 import { hintFor } from "@/domain/questions";
@@ -11,19 +13,20 @@ export function SupportField({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const t = useT();
   const name = field === "verifiedApproval" ? "approvalReference" : field;
   return (
     <label>
-      {labelForField(name)}
+      {t(labelForField(name))}
       {fieldOptions[name] ? (
         <select
           value={value}
           onChange={(event) => onChange(event.target.value)}
         >
-          <option value="">Tôi không biết / chưa cung cấp</option>
+          <option value="">{t("Tôi không biết / chưa cung cấp")}</option>
           {fieldOptions[name].map((option) => (
             <option key={option} value={option}>
-              {optionName(option)}
+              {t(optionName(option))}
             </option>
           ))}
         </select>
@@ -34,7 +37,7 @@ export function SupportField({
           onChange={(event) => onChange(event.target.value)}
         />
       )}
-      <span className="field-hint">{hintFor(field)}</span>
+      <span className="field-hint">{t(hintFor(field))}</span>
     </label>
   );
 }

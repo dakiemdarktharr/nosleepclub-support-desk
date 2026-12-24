@@ -1,4 +1,5 @@
 "use client";
+import { usePick, useT } from "@/lib/i18n";
 import { incidentTopic } from "@/domain/shared-support";
 import { companyServiceGroups, isCompanyService } from "@/domain/company-support";
 import { useEffect, useState } from "react";
@@ -35,7 +36,10 @@ import {
   type Assistance,
 } from "@/domain/contracts";
 import { browserApi } from "@/lib/browser-api";
-import { Alert, Button, Card, Spinner, Textarea } from "@/components/ui";
+import { Alert, Button, Spinner, Textarea } from "@/components/ui";
+import { ExchangeBoard } from "@/components/exchange/exchange-board";
+import { lineForDecision, lineForText } from "@/components/exchange/route-line";
+import { takeAskDraft } from "@/lib/ask-draft";
 import { SupportResult } from "@/components/support-result";
 import { SupportField } from "@/components/support-field";
 import { AssistanceHistory } from "@/components/support-history";
@@ -64,6 +68,7 @@ const familiar: ServiceGroup[] = [
   "SOFTWARE_LICENSE",
 ];
 export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
+  const t = useT(), pick = usePick();
   const router = useRouter();
   const [account, setAccount] = useState<{ id: string; assurance: string } | null>(null);
   const [sessionChecked, setSessionChecked] = useState(guest);
@@ -87,6 +92,7 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
   });
   const [preview, setPreview] = useState<Preview | null>(null),
     [busy, setBusy] = useState(false),
+    [autoCheck, setAutoCheck] = useState(false),
     [error, setError] = useState("");
   useEffect(() => {
     if (guest) {
@@ -97,9 +103,18 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
         window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
       }
       const guestDepartment = newSession ? startGuestSession() : ensureGuestSession();
-      setInput(current => ({ ...current, guestDepartment }));
+      const draft = newSession ? takeAskDraft() : "";
+      setInput(current => ({ ...current, guestDepartment, ...(draft ? { rawText: draft } : {}) }));
+      if (draft) setAutoCheck(true);
     }
   }, [guest]);
+  // A question typed on the home page goes straight to its answer.
+  useEffect(() => {
+    if (!autoCheck || !input.rawText || !input.guestDepartment) return;
+    setAutoCheck(false);
+    void analyze();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per carried question
+  }, [autoCheck, input.rawText, input.guestDepartment]);
   function edit(next: Partial<SupportInput>) {
     setInput((current) => ({ ...current, ...next, previewId: undefined }));
     setPreview(null);
@@ -193,50 +208,20 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
       />
     );
   }
+  const line = preview ? lineForDecision(preview.canonical, preview.decision) : lineForText(input.rawText);
   return (
-    <main className="page page-narrow page-enter" data-guide-stage={guest ? undefined : preview ? "sender-preview" : "sender-form"}>
-      <h1>Tôi cần hỗ trợ</h1>
-      {account && <Alert>ID {account.id} · Truy cập demo, chưa xác minh danh tính. <button type="button" className="identity-text-link" onClick={async () => { try { await identityApi("logout", {}); setAccount(null); edit({ fields: { ...input.fields, employeeId: "" } }); } catch (cause) { setError((cause as Error).message); } }}>Đăng xuất</button></Alert>}
-      <p className="page-description">
-        Bạn cứ mô tả vấn đề bằng lời của mình. Chúng tôi sẽ giúp bạn tìm hướng
-        xử lý phù hợp.
-      </p>
-      {sessionChecked && !account && <p className="identity-note">
-        <strong>Dữ liệu mẫu:</strong> yêu cầu gửi ở đây chỉ để dùng thử, nhân viên hỗ trợ thật không nhận được. Đừng nhập thông tin thật. <Link className="identity-text-link" href="/login">Đăng nhập bằng ID</Link> để gửi yêu cầu thật.
-      </p>}
-      <ol className="flow-steps" aria-label="Các bước gửi yêu cầu">
-        <li aria-current={!preview ? "step" : undefined}>1. Mô tả</li>
-        <li aria-current={preview ? "step" : undefined}>
-          2. Kiểm tra thông tin
-        </li>
-        <li>3. Nhận hỗ trợ</li>
-      </ol>
-      {guest && !preview && <GuestRequestHistory />}
-      <Card>
-        <div className="support-actions" role="group" aria-label="Kiểu yêu cầu" data-guide="sender-mode">
-          {(["freeform", "structured"] as const).map((mode) => (
-            <Button
-              key={mode}
-              type="button"
-              variant={input.mode === mode ? "primary" : "secondary"}
-              aria-pressed={input.mode === mode}
-              disabled={busy || !!preview}
-              onClick={() => {
-                if (mode !== input.mode)
-                  edit({
-                    mode,
-                    fields: employeeIdentityOnly(input.fields),
-                    requestKind: undefined,
-                  });
-              }}
-            >
-              {mode === "freeform" ? "Mô tả vấn đề" : "Chọn theo danh mục"}
-            </Button>
-          ))}
-        </div>
+    <main className="page ask-page" data-guide-stage={guest ? undefined : preview ? "sender-preview" : "sender-form"}>
+      <aside className="rail" data-exchange-sticky="">
+        <ExchangeBoard line={line} sticky />
+        {sessionChecked && !account && <p className="rail-note">
+          <strong>{t("Dữ liệu mẫu:")}</strong>{t(" yêu cầu gửi ở đây chỉ để dùng thử, nhân viên hỗ trợ thật không nhận được. Đừng nhập thông tin thật. ")}<Link href="/login">{t("Đăng nhập")}</Link>{t(" để gửi yêu cầu thật.")}</p>}
+        {account && <p className="rail-note">ID {account.id}{t(" · Truy cập demo, chưa xác minh danh tính. ")}<button type="button" className="text-link" onClick={async () => { try { await identityApi("logout", {}); setAccount(null); edit({ fields: { ...input.fields, employeeId: "" } }); } catch (cause) { setError((cause as Error).message); } }}>{t("Đăng xuất")}</button></p>}
+        {guest && !preview && <GuestRequestHistory />}
+      </aside>
+      <div className="ask-main">
+      <h1>{preview ? pick("Navi found this", "Navi tìm thấy") : t("Tôi cần hỗ trợ")}</h1>
         <form
           noValidate
-          className="space-y-5"
           onSubmit={(event) => {
             event.preventDefault();
             void (preview ? submit() : analyze());
@@ -244,18 +229,46 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
         >
           <fieldset
             disabled={busy || !!preview}
-            className="intake-fields space-y-5"
+            className="intake-fields"
             hidden={!!preview}
           >
-            {!guest && <EmployeeIdentityFields
-              lockedId={account?.id}
-              fields={input.fields}
-              onChange={(fields) => edit({ fields })}
-            />}
-            <label>
-              Nhóm hỗ trợ
-              <select
-                aria-label="Nhóm hỗ trợ"
+            <label>{t("Mô tả yêu cầu")} {input.mode === "structured" && t("(không bắt buộc)")}
+              <Textarea
+                aria-label={t("Mô tả yêu cầu")}
+                data-guide="sender-description"
+                rows={4}
+                required={input.mode === "freeform"}
+                maxLength={6000}
+                value={input.rawText}
+                onChange={(event) => edit({ rawText: event.target.value })}
+                placeholder={t("Ví dụ: VPN không kết nối, tôi nên kiểm tra gì?")}
+              />
+              <span className="field-hint">{t("Nêu điều bạn muốn làm và lỗi đang gặp. Không gửi mật khẩu hoặc mã xác minh.")}</span>
+            </label>
+            {incidentTopic(input.rawText) && <label>{t("Khu vực sự cố (để nhận cập nhật chung)")}<input aria-label={t("Khu vực sự cố")} value={input.fields.incidentSite || ""} maxLength={40} pattern="[A-Za-z0-9][A-Za-z0-9_-]+" placeholder={t("Mã khu vực, ví dụ DEMO-HQ")} onChange={event => edit({ fields: { ...input.fields, incidentSite: event.target.value } })} />
+              <span className="field-hint">{t("Dùng cùng mã khu vực với đồng nghiệp. Bỏ trống nếu chưa biết; yêu cầu vẫn được tiếp nhận riêng. Không nhập tên người hoặc địa chỉ.")}</span>
+            </label>}
+            <div className="segmented" role="group" aria-label={t("Kiểu yêu cầu")} data-guide="sender-mode">
+              {(["freeform", "structured"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={input.mode === mode}
+                  onClick={() => {
+                    if (mode !== input.mode)
+                      edit({
+                        mode,
+                        fields: employeeIdentityOnly(input.fields),
+                        requestKind: undefined,
+                      });
+                  }}
+                >
+                  {t(mode === "freeform" ? "Mô tả vấn đề" : "Chọn theo danh mục")}
+                </button>
+              ))}
+            </div>
+            <label>{t("Nhóm hỗ trợ")}<select
+                aria-label={t("Nhóm hỗ trợ")}
                 data-guide="sender-group"
                 value={input.serviceGroup}
                 onChange={(event) =>
@@ -266,39 +279,34 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
                   })
                 }
               >
-                <option value="OTHER">Tôi chưa biết nhóm nào</option>
-                <optgroup label="Công việc & dịch vụ nhân viên">
-                  {companyServiceGroups.map(group => <option key={group} value={group}>{catalog[group].label}</option>)}
+                <option value="OTHER">{t("Tôi chưa biết nhóm nào")}</option>
+                <optgroup label={t("Công việc & dịch vụ nhân viên")}>
+                  {companyServiceGroups.map(group => <option key={group} value={group}>{t(catalog[group].label)}</option>)}
                 </optgroup>
-                <optgroup label="Vấn đề thường gặp">
+                <optgroup label={t("Vấn đề thường gặp")}>
                   {familiar.map((group) => (
                     <option key={group} value={group}>
-                      {catalog[group].label}
+                      {t(catalog[group].label)}
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label="Công nghệ chuyên sâu">
+                <optgroup label={t("Công nghệ chuyên sâu")}>
                   {serviceGroups
                     .filter(
                       (group) => group !== "OTHER" && !familiar.includes(group) && !isCompanyService(group),
                     )
                     .map((group) => (
                       <option key={group} value={group}>
-                        {catalog[group].label}
+                        {t(catalog[group].label)}
                       </option>
                     ))}
                 </optgroup>
               </select>
-              <span className="field-hint">
-                Không bắt buộc. Hệ thống sẽ giúp bạn xác định nhóm phù hợp.
-              </span>
             </label>
             {input.mode === "structured" && (
               <>
-                <label>
-                  Nhu cầu cụ thể
-                  <select
-                    aria-label="Nhu cầu cụ thể"
+                <label>{t("Nhu cầu cụ thể")}<select
+                    aria-label={t("Nhu cầu cụ thể")}
                     data-guide="sender-intent"
                     value={input.fields.intentLabel ?? ""}
                     onChange={(event) =>
@@ -310,10 +318,10 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
                       })
                     }
                   >
-                    <option value="">Chọn nhu cầu</option>
+                    <option value="">{t("Chọn nhu cầu")}</option>
                     {catalog[input.serviceGroup].labels.map((label) => (
                       <option key={label} value={label}>
-                        {intentName(label)}
+                        {t(intentName(label))}
                       </option>
                     ))}
                   </select>
@@ -324,11 +332,9 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
                   </div>
                 )}
                 <details>
-                  <summary>Thông tin khác bạn đã biết (không bắt buộc)</summary>
-                  <label>
-                    Loại yêu cầu
-                    <select
-                      aria-label="Loại yêu cầu"
+                  <summary>{t("Thông tin khác bạn đã biết (không bắt buộc)")}</summary>
+                  <label>{t("Loại yêu cầu")}<select
+                      aria-label={t("Loại yêu cầu")}
                       value={input.requestKind ?? ""}
                       onChange={(event) =>
                         edit({
@@ -337,10 +343,10 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
                         })
                       }
                     >
-                      <option value="">Để hệ thống nhận diện</option>
+                      <option value="">{t("Để hệ thống nhận diện")}</option>
                       {requestKinds.map((kind) => (
                         <option key={kind} value={kind}>
-                          {kinds[kind]}
+                          {t(kinds[kind])}
                         </option>
                       ))}
                     </select>
@@ -351,106 +357,65 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
                 </details>
               </>
             )}
-            <label>
-              Mô tả yêu cầu{" "}
-              {input.mode === "structured" ? "(không bắt buộc)" : ""}
-              <Textarea
-                aria-label="Mô tả yêu cầu"
-                data-guide="sender-description"
-                rows={5}
-                required={input.mode === "freeform"}
-                maxLength={6000}
-                value={input.rawText}
-                onChange={(event) => edit({ rawText: event.target.value })}
-                placeholder="Ví dụ: VPN không kết nối, tôi nên kiểm tra gì?"
-              />
-              <span className="field-hint">
-                Nêu điều bạn muốn làm và lỗi đang gặp. Không gửi mật khẩu hoặc
-                mã xác minh.
-              </span>
-            </label>
-            {incidentTopic(input.rawText) && <label>Khu vực sự cố (để nhận cập nhật chung)
-              <input aria-label="Khu vực sự cố" value={input.fields.incidentSite || ""} maxLength={40} pattern="[A-Za-z0-9][A-Za-z0-9_-]+" placeholder="Mã khu vực, ví dụ DEMO-HQ" onChange={event => edit({ fields: { ...input.fields, incidentSite: event.target.value } })} />
-              <span className="field-hint">Dùng cùng mã khu vực với đồng nghiệp. Bỏ trống nếu chưa biết; yêu cầu vẫn được tiếp nhận riêng. Không nhập tên người hoặc địa chỉ.</span>
-            </label>}
+            {!guest && <EmployeeIdentityFields
+              lockedId={account?.id}
+              fields={input.fields}
+              onChange={(fields) => edit({ fields })}
+            />}
           </fieldset>
-          {error && <Alert tone="error">{error}</Alert>}
+          {error && <Alert tone="error">{t(error)}</Alert>}
           {busy && !preview && <AiPending />}
           {preview && (
-            <section className="support-preview" aria-label="Kiểm tra dữ kiện">
-              <p className="eyebrow">
-                {isConversation
-                  ? "TRỢ LÝ TRẢ LỜI TRỰC TIẾP"
-                  : "CHƯA GỬI YÊU CẦU"}
-              </p>
-              <h2 data-guide="sender-preview">
-                {isConversation ? "Câu hỏi của bạn" : "Mình đã hiểu như sau"}
+            <section className="thread" aria-label={t("Kiểm tra dữ kiện")}>
+              <h2 className="sr-only" data-guide="sender-preview">
+                {t(isConversation ? "Câu hỏi của bạn" : "Mình đã hiểu như sau")}
               </h2>
-              <p>
-                {!isConversation && (
-                  <>
-                    {catalog[preview.canonical.serviceGroup].label} ·{" "}
-                    {intentName(preview.canonical.intentLabel)}
-                  </>
-                )}
-              </p>
-              <blockquote className="original-question">
-                {preview.input.rawText || "Yêu cầu theo danh mục"}
+              <blockquote className="asked">
+                {t.exact(preview.input.rawText || "Yêu cầu theo danh mục")}
               </blockquote>
-              <dl className="fact-list">
-                {Object.entries(preview.canonical.entities)
-                  .filter(([key]) => key !== "intentLabel")
-                  .map(([key, value]) => (
-                    <div key={key}>
-                      <dt>{labelForField(key)}</dt>
-                      <dd>{optionName(value)}</dd>
-                    </div>
-                  ))}
-              </dl>
-              <p>
-                {isConversation
-                  ? "Bạn đã nhận câu trả lời. Lưu cuộc trò chuyện để mở khung Hỏi tiếp ngay bên dưới phản hồi và tiếp tục theo ngữ cảnh."
-                  : "Bản xem trước chưa tạo hồ sơ. Kiểm tra thông tin rồi xác nhận gửi bên dưới."}
-              </p>
-              {!isConversation && <SupportResult {...preview} />}
-              {preview.durationProposal && <div className="identity-card" role="group" aria-label="Thời hạn đề xuất">
-                <p>{preview.durationProposal.label}</p>
-                <p>Chỉ áp dụng cho quyền thông thường. Đây chưa phải quyết định cấp quyền và không tự gia hạn.</p>
-                <Button type="button" variant="secondary" disabled={busy} onClick={() => edit({
-                  fields: { ...input.fields, duration: preview.durationProposal!.value }, confirmed: false,
-                })}>Dùng {preview.durationProposal.hours} giờ và kiểm tra lại</Button>
-              </div>}
+              {!isConversation && !(preview.assistance && preview.decision.action === "AUTO_APPROVE") && <SupportResult {...preview} />}
               {preview.assistance && (
                 <AssistanceHistory items={[preview.assistance]} />
               )}
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={busy}
-                onClick={() => edit({ confirmed: false })}
-              >
-                {isConversation ? "Hỏi câu khác" : "Quay lại sửa"}
-              </Button>
+              {!isConversation && <details className="understood">
+                <summary>{t("Mình đã hiểu như sau")}</summary>
+                <dl className="fact-list">
+                  <div>
+                    <dt>{t("Nhu cầu")}</dt>
+                    <dd>{t(catalog[preview.canonical.serviceGroup].label)}, {t(intentName(preview.canonical.intentLabel))}</dd>
+                  </div>
+                  {Object.entries(preview.canonical.entities)
+                    .filter(([key]) => key !== "intentLabel")
+                    .map(([key, value]) => (
+                      <div key={key}>
+                        <dt>{t(labelForField(key))}</dt>
+                        <dd>{t(optionName(value))}</dd>
+                      </div>
+                    ))}
+                </dl>
+              </details>}
+              {preview.durationProposal && <div className="proposal" role="group" aria-label={t("Thời hạn đề xuất")}>
+                <p>{t(preview.durationProposal.label)}</p>
+                <p>{t("Chỉ áp dụng cho quyền thông thường. Đây chưa phải quyết định cấp quyền và không tự gia hạn.")}</p>
+                <Button type="button" variant="secondary" disabled={busy} onClick={() => edit({
+                  fields: { ...input.fields, duration: preview.durationProposal!.value }, confirmed: false,
+                })}>{t("Dùng ")}{preview.durationProposal.hours}{t(" giờ và kiểm tra lại")}</Button>
+              </div>}
             </section>
           )}
-          <Button type="submit" disabled={busy} data-guide={preview ? "sender-confirm" : "sender-send"}>
-            {busy ? (
-              <>
-                <Spinner />
-                Đang xử lý…
-              </>
-            ) : preview ? (
-              isConversation ? (
-                "Lưu và tiếp tục trò chuyện"
-              ) : (
-                "Xác nhận và gửi yêu cầu"
-              )
-            ) : (
-              "Gửi"
-            )}
-          </Button>
+          <div className="actions">
+            {preview && <p className="not-sent">{pick("Not saved yet.", "Chưa lưu yêu cầu.")}</p>}
+            {preview && <Button type="button" variant="secondary" disabled={busy} onClick={() => edit({ confirmed: false })}>
+              {t(isConversation ? "Hỏi câu khác" : "Quay lại sửa")}
+            </Button>}
+            <Button type="submit" className="large" disabled={busy} data-guide={preview ? "sender-confirm" : "sender-send"}>
+              {busy ? <><Spinner />{t("Đang xử lý…")}</> : t(preview
+                ? isConversation ? "Lưu và tiếp tục trò chuyện" : "Xác nhận và gửi yêu cầu"
+                : "Gửi")}
+            </Button>
+          </div>
         </form>
-      </Card>
+      </div>
     </main>
   );
 }

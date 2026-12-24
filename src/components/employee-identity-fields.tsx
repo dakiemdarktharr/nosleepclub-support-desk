@@ -1,3 +1,5 @@
+"use client";
+import { useT } from "@/lib/i18n";
 import { fieldOptions } from "@/domain/catalog";
 import { optionName } from "@/domain/presentation";
 
@@ -10,12 +12,12 @@ export function EmployeeIdentityFields({
   onChange: (fields: Record<string, string>) => void;
   lockedId?: string;
 }) {
+  const t = useT();
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <label>
-        Phòng ban <span aria-hidden="true">*</span>
+      <label>{t("Phòng ban ")}<span aria-hidden="true">*</span>
         <select
-          aria-label="Phòng ban"
+          aria-label={t("Phòng ban")}
           data-guide="sender-department"
           aria-required="true"
           required
@@ -24,19 +26,18 @@ export function EmployeeIdentityFields({
             onChange({ ...fields, department: event.target.value })
           }
         >
-          <option value="">Chọn phòng ban</option>
+          <option value="">{t("Chọn phòng ban")}</option>
           {fieldOptions.department.map((department) => (
             <option key={department} value={department}>
-              {optionName(department)}
+              {t(optionName(department))}
             </option>
           ))}
         </select>
-        <span className="field-hint">Bắt buộc trước khi gửi yêu cầu.</span>
+        <span className="field-hint">{t("Bắt buộc trước khi gửi yêu cầu.")}</span>
       </label>
-      <label>
-        Mã nhân viên <span aria-hidden="true">*</span>
+      <label>{t("Mã nhân viên ")}<span aria-hidden="true">*</span>
         <input
-          aria-label="Mã nhân viên"
+          aria-label={t("Mã nhân viên")}
           type="text"
           maxLength={32}
           pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,31}"
@@ -50,7 +51,7 @@ export function EmployeeIdentityFields({
             onChange({ ...fields, employeeId: event.target.value })
           }
         />
-        <span className="field-hint">{lockedId ? "ID từ phiên hiện tại; đăng xuất để đổi ID." : "Mã tự khai báo cho demo, chưa xác minh danh tính."}</span>
+        <span className="field-hint">{t(lockedId ? "ID từ phiên hiện tại; đăng xuất để đổi ID." : "Mã tự khai báo cho demo, chưa xác minh danh tính.")}</span>
       </label>
     </div>
   );

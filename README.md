@@ -26,17 +26,17 @@ Dự án thuộc **MLAI Hackathon 2026 — The Escalation Referee**. Phiên bả
 
 ## Giao diện và chuyển động
 
-Nút phản hồi khi hover/nhấn; ba lựa chọn trên trang đầu mở trang bằng hiệu ứng đường sáng từ giữa. Bấm logo **VNG Support** ở trang bất kỳ để về trang đầu qua hiệu ứng rèm cam. Skeleton shimmer xuất hiện trong lúc tải trang/dữ liệu; khung **VNG Support AI** có thanh chờ khi phân tích hoặc trả lời tiếp.
+Navi điều khiển một tổng đài 3D (three.js): gõ câu hỏi, bấm ổ cắm hoặc kéo phích để nối tới IT, Commercial, HR hay một nhân viên. Tổng đài đi theo người dùng qua các trang; dây ở trang đầu dài thêm khi cuộn xuống và không rút lại. Website mặc định tiếng Anh, có nút **EN/VI**. `npm run build:html` tạo `out/index.html`, một file mở được bằng cách bấm đúp, chạy với dữ liệu mẫu.
 
 Thanh chờ không hiển thị phần trăm hay thời gian hoàn tất giả. Chuyển động dùng màu cam VNG `#F05A22`, giữ Nunito, hỗ trợ bàn phím/touch và `prefers-reduced-motion`; không trì hoãn lời gọi API để trình diễn hiệu ứng. Nếu mạng treo quá 60 giây, app báo chưa nhận được xác nhận và giữ nội dung để kiểm tra trạng thái hoặc thử lại.
 
 Ảnh dưới chụp từ bản chạy local với dữ liệu giả lập và provider mock. Đây là minh họa giao diện, không phải bằng chứng inference AI thật hoặc phản hồi người dùng.
 
-[![Trang đầu: ba lựa chọn hỗ trợ, Admin và không cần tài khoản](docs/images/motion-home-desktop.png)](docs/images/motion-home-desktop.png)
+[![Trang đầu: Navi và tổng đài bốn đường dây](docs/images/switchboard-home-desktop.png)](docs/images/switchboard-home-desktop.png)
 
-| Khung chờ AI | Trang đầu trên điện thoại |
+| Câu trả lời trước khi gửi | Trang đầu trên điện thoại |
 | --- | --- |
-| ![Thanh chờ trong khung VNG Support AI, không có phần trăm giả](docs/images/motion-ai-pending.png) | ![Ba lựa chọn và logo về trang đầu trên màn hình mobile](docs/images/motion-home-mobile.png) |
+| ![Navi trả lời câu hỏi VPN, chưa lưu yêu cầu](docs/images/switchboard-answer.png) | ![Trang đầu trên màn hình mobile](docs/images/switchboard-home-mobile.png) |
 
 [Chi tiết hiệu ứng, nguồn tham khảo và kiểm thử](docs/UI-MOTION.md).
 

@@ -18,6 +18,7 @@ export const freshTest = base.extend({
 export const test = freshTest.extend<{ returningVisitor: void }>({
   returningVisitor: [async ({ page }, use) => {
     await page.addInitScript(() => {
+      sessionStorage.setItem("vng-visited", "1");
       for (const role of ["intro", "sender", "reviewer"]) {
         sessionStorage.setItem(`vng-guide-v1:${role}`, "seen");
       }
