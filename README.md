@@ -8,7 +8,7 @@ Support Desk chung giúp nhân viên mô tả vấn đề công việc, nhận h
 
 **[Mở ứng dụng](https://vng-support.vercel.app)** · **[Gửi hỗ trợ](https://vng-support.vercel.app/guest)** · **[Hướng dẫn sử dụng](docs/USAGE.md)** · **[Vận hành](RUNBOOK.md)** · **[Kiến trúc](docs/ARCHITECTURE.md)**
 
-Dự án thuộc **MLAI Hackathon 2026 — The Escalation Referee**. Phiên bản trình diễn dùng đăng nhập bằng ID và reviewer công khai để trải nghiệm nhanh. Policy và quyền là cơ chế mô phỏng của dự án, chưa phải quy định chính thức của VNG; app không tự thực thi thay đổi IAM, cloud hoặc database bên ngoài.
+Dự án thuộc **MLAI Hackathon 2026 — The Escalation Referee**. Phiên bản trình diễn dùng đăng nhập bằng ID; tài khoản IT cần thêm mã bí mật quản trị. Người chưa đăng nhập quản trị vẫn thử được màn hình hỗ trợ, nhưng chỉ trên dữ liệu mẫu riêng của trình duyệt đó ([chi tiết](#dữ-liệu-mẫu-và-quyền-truy-cập)). Policy và quyền là cơ chế mô phỏng của dự án, chưa phải quy định chính thức của VNG; app không tự thực thi thay đổi IAM, cloud hoặc database bên ngoài.
 
 ## Bắt đầu
 
@@ -16,7 +16,7 @@ Dự án thuộc **MLAI Hackathon 2026 — The Escalation Referee**. Phiên bả
 | --- | --- |
 | Người cần hỗ trợ | Chọn **Đăng nhập không cần tài khoản** để dùng ngay; hoặc **Tôi cần hỗ trợ** để đăng nhập bằng ID đã cấp. |
 | Nhân viên mới | Chọn **Nhân viên mới?**, gửi đơn cấp ID và lưu liên kết theo dõi riêng. |
-| Nhân viên hỗ trợ | Chọn **Dành cho Admin → Yêu cầu cần xử lý** để xem hàng đợi và xử lý hồ sơ. |
+| Nhân viên hỗ trợ | Chọn **Dành cho Admin → Yêu cầu cần xử lý**. Chưa đăng nhập: thử trên dữ liệu mẫu. Hồ sơ đã lưu: đăng nhập ID IT kèm mã bí mật quản trị. |
 | Người trình diễn | Chọn **Dành cho Admin → Kiểm thử** để chạy tình huống hoặc nhập câu hỏi mới. |
 
 1. Mô tả vấn đề bằng lời hoặc chọn theo danh mục.
@@ -83,7 +83,7 @@ Thanh chờ không hiển thị phần trăm hay thời gian hoàn tất giả. 
 
 Có **41 ID đang hoạt động**: 1 tài khoản IT và 40 tài khoản nhân viên bên dưới. Tất cả tên, vị trí và đích tài nguyên trong bộ này là **dữ liệu giả lập**, không phải danh sách nhân sự VNG.
 
-**Đăng nhập:** mở [Đăng nhập](https://vng-support.vercel.app/login), nhập ID rồi bấm **Đăng nhập**; bản demo không yêu cầu mật khẩu hoặc OTP. IT mở màn hình cấp ID; tài khoản nhân viên mở màn hình gửi hỗ trợ và tự điền ID từ phiên.
+**Đăng nhập:** mở [Đăng nhập](https://vng-support.vercel.app/login), nhập ID rồi bấm **Đăng nhập**; tài khoản nhân viên không yêu cầu mật khẩu hoặc OTP. Tài khoản IT cần thêm **mã bí mật quản trị** (`ADMIN_LOGIN_SECRET`, chỉ có trong cấu hình máy chủ, không nằm trong repo); ô nhập mã xuất hiện sau khi bấm Đăng nhập. IT mở màn hình cấp ID; tài khoản nhân viên mở màn hình gửi hỗ trợ và tự điền ID từ phiên.
 
 ### Tài khoản IT
 
@@ -225,7 +225,10 @@ Chỉ sao chép file mẫu khi chưa có `.env.local`; không ghi đè cấu hì
 | `OPENAI_API_KEY` | Key riêng khi dùng OpenAI; chỉ lưu trong môi trường bảo mật. |
 | `MONGODB_URI`, `MONGODB_DB` | Lưu hồ sơ Support, tri thức và dữ liệu ứng dụng. |
 | `IDENTITY_MONGODB_URI`, `IDENTITY_MONGODB_DB` | Lưu identity; có thể dùng cùng cluster/database `vng_main` với collection riêng. Identity cần MongoDB hỗ trợ transaction. |
-| `SUPPORT_ACCESS_MODE` | `public-demo` cho bản trình diễn reviewer công khai. |
+| `SUPPORT_ACCESS_MODE` | `public-demo` cho bản trình diễn; bản production build từ chối giá trị khác. |
+| `ADMIN_LOGIN_SECRET` | Mã bí mật cho tài khoản `identity-admin`, tối thiểu 16 ký tự ngẫu nhiên. Thiếu hoặc quá ngắn: không ai đăng nhập quản trị được. Đổi giá trị sẽ kết thúc mọi phiên quản trị. |
+| `AI_DEMO_DAILY_LIMIT`, `AI_EMPLOYEE_DAILY_LIMIT`, `AI_REVIEWER_DAILY_LIMIT` | Số lượt gọi model tối đa mỗi ngày (UTC) cho khách/dữ liệu mẫu (mặc định 300), nhân viên (500), hỗ trợ đã đăng nhập (500). `0` tắt gọi model; giá trị sai cũng coi là 0. |
+| `AI_CLIENT_DAILY_LIMIT` | Trần mỗi địa chỉ mạng mỗi ngày cho khách và nhân viên (mặc định 100). |
 
 Không commit `.env.local`, credentials hoặc dữ liệu người dùng. [Chi tiết cấu hình, bootstrap và bảo trì](RUNBOOK.md).
 
@@ -253,9 +256,21 @@ npm run build
 
 Hướng dẫn E2E, dịch vụ thật, đối chiếu SHA triển khai và kiểm tra dependency nằm trong [RUNBOOK](RUNBOOK.md). Prompt bàn giao và báo cáo triển khai đã hết vai trò được giữ trong lịch sử Git.
 
+## Dữ liệu mẫu và quyền truy cập
+
+Máy chủ chọn phạm vi dữ liệu chỉ theo phiên đăng nhập; không có tham số, header hay cờ nào từ trình duyệt mở được dữ liệu đã lưu.
+
+| Người dùng | Thấy và thay đổi được |
+| --- | --- |
+| Chưa đăng nhập, hoặc phiên khách | Chỉ vùng dữ liệu mẫu riêng của trình duyệt (cookie `vng_demo`, xóa sau 24 giờ không dùng): vài hồ sơ mẫu và hồ sơ tự gửi. Nhân viên hỗ trợ thật không thấy các hồ sơ này. Ai có liên kết đầy đủ của một hồ sơ mẫu thì mở và thao tác được hồ sơ đó. |
+| Nhân viên đăng nhập bằng ID | Gửi hồ sơ thật dưới ID của mình; mở hồ sơ do ID đó gửi bằng liên kết đầy đủ. Không xem hàng đợi, danh bạ hay màn hình quản trị. |
+| `identity-admin` đăng nhập kèm mã bí mật | Hàng đợi, nhật ký, số liệu, duyệt, nhắn tin, sự cố, kiểm thử và cấp ID trên dữ liệu đã lưu. |
+
+**Giới hạn còn lại:** ID nhân viên trong README là công khai và không có mật khẩu. Người biết một ID có thể đăng nhập thành nhân viên đó: gửi hồ sơ thật dưới tên đó, mở hồ sơ của họ nếu có mã đầy đủ, xem tên, phòng ban, phạm vi job, sổ quyền demo và gửi đơn xin quyền demo. Chỉ dùng dữ liệu giả lập.
+
 ## Phạm vi phiên bản hiện tại
 
-Bản public được giữ mở để quay video và trình diễn nhanh. Đăng nhập bằng ID và reviewer công khai là lựa chọn cho demo, không xác minh danh tính như SSO. Handoff hiện được ghi nhận trong app; tích hợp thông báo, ITSM/IAM và xử lý tài nguyên thật cần cấu hình riêng trước khi dùng với dữ liệu doanh nghiệp.
+Bản public được giữ mở để quay video và trình diễn nhanh. Đăng nhập nhân viên chỉ bằng ID là lựa chọn cho demo, không xác minh danh tính như SSO. Handoff hiện được ghi nhận trong app; tích hợp thông báo, ITSM/IAM và xử lý tài nguyên thật cần cấu hình riêng trước khi dùng với dữ liệu doanh nghiệp.
 
 [Hướng dẫn sử dụng](docs/USAGE.md) · [Bản đồ kiến trúc](docs/ARCHITECTURE.md) · [Riêng tư](docs/PRIVACY-INVENTORY.md) · [Tài liệu kỹ thuật](docs/README.md)
 

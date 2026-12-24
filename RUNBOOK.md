@@ -171,7 +171,7 @@ yêu cầu chuyển người và policy được xét độc lập với nhãn c
 Model chính được chủ repo chọn là `gpt-6-luna`: đặt `AI_PROVIDER=openai`,
 `AI_MODEL=gpt-6-luna`; `AI_CONVERSATION_MODEL` để trống sẽ kế thừa cho sentiment
 sau câu trả lời. `AI_WEB_MODEL` là cấu hình riêng, không đổi theo model chính.
-Production không còn hạn mức model-call theo ngày ở cấp ứng dụng; không cần reset counter. Provider vẫn có thể trả 429 theo quota/rate limit tài khoản. API intake demo còn giới hạn 30 request/phút/client.
+Ứng dụng giới hạn lượt gọi model theo ngày UTC (bộ đếm `v3_model_budget` trong Mongo, dùng chung giữa các instance): khách/dữ liệu mẫu 300, nhân viên 500, hỗ trợ đã đăng nhập 500, và 100 mỗi địa chỉ mạng cho khách/nhân viên; chỉnh bằng `AI_DEMO_DAILY_LIMIT`, `AI_EMPLOYEE_DAILY_LIMIT`, `AI_REVIEWER_DAILY_LIMIT`, `AI_CLIENT_DAILY_LIMIT`. Hết hạn mức hoặc không ghi được bộ đếm thì dùng nhánh dự phòng (`BUDGET_EXHAUSTED`), không gọi provider. Khách/dữ liệu mẫu không dùng web search. Provider vẫn có thể trả 429 theo quota/rate limit tài khoản. API intake demo còn giới hạn 30 request/phút/client.
 Khi demo offline, giữ `AI_PROVIDER=mock` và model keys rỗng.
 
 Nếu preview ghi “Dự phòng theo luật”, đọc **Vì sao dùng dự phòng**:
@@ -241,7 +241,7 @@ Hệ thống ID dùng collection riêng, có thể chung database `vng_main` v�
 - `IDENTITY_MONGODB_URI`: URI riêng; nếu bỏ trống dùng `MONGODB_URI`. Không đưa URI vào Git/log.
 - `IDENTITY_MONGODB_DB=vng_main`: dùng chung database với Support; dữ liệu identity nằm trong các collection `identity_*`.
 - MongoDB cần replica set/sharded cluster để dùng transaction. User cần đọc/ghi các collection `identity_*`, tạo collection/index và `collMod` để cài validator. Không cần quyền quản trị toàn cluster.
-- Bản demo hiện đăng nhập chỉ bằng ID cho cả người gửi và IT. Không cần OTP relay/signing key. Biến OTP cũ không được đọc; collection challenge và metadata kênh cũ được giữ nguyên, không sử dụng để đăng nhập.
+- Người gửi đăng nhập chỉ bằng ID; tài khoản `identity-admin` cần thêm `ADMIN_LOGIN_SECRET` (tối thiểu 16 ký tự ngẫu nhiên, ví dụ `openssl rand -hex 32`, đặt trong Vercel → Settings → Environment Variables rồi triển khai lại). Thiếu biến này thì đăng nhập quản trị trả `ADMIN_LOGIN_DISABLED`. Phiên quản trị mở trước khi có mã, hoặc bằng mã cũ, bị từ chối và phải đăng nhập lại. Không cần OTP relay/signing key. Biến OTP cũ không được đọc; collection challenge và metadata kênh cũ được giữ nguyên, không sử dụng để đăng nhập.
 
 `GET /api/identity/profiles` khởi tạo schema/index nếu chưa có. HTTP 200 cùng `data: []` là kết nối thành công nhưng chưa có profile active, không phải lỗi thiếu Mongo. MongoDB rỗng không tự tạo tài khoản hay nhập CSV. Khi Mongo lỗi, UI không báo lưu thành công; người gửi vẫn có thể dùng `/guest` nếu storage Support hoạt động.
 
@@ -259,7 +259,7 @@ node scripts/identity-bootstrap.mjs --file C:\private\identity-operator.json --d
 
 Script từ chối database khác cấu hình, thiếu cờ chấp nhận ID-only demo, schema/index chưa cài hoặc ID đã tồn tại. Tạo profile sandbox/read, account `identity-admin` và audit `OPERATOR_BOOTSTRAP_DEMO` trong cùng transaction. Không sửa account cũ. Job tên IT không tự tạo role trong luồng đăng ký công khai.
 
-4. Vào `/login`, nhập ID vừa cấp; server trả vai trò phù hợp và mở `/identity/review`. Chỉ xử lý đơn giả lập. Mọi cấp ID/từ chối/trùng ID vẫn qua validation, unique index, version, transaction và audit. Không thực thi IAM/cloud/database bên ngoài.
+4. Vào `/login`, nhập ID vừa cấp rồi mã bí mật quản trị khi được hỏi; server mở `/identity/review`. Chỉ xử lý đơn giả lập. Mọi cấp ID/từ chối/trùng ID vẫn qua validation, unique index, version, transaction và audit. Không thực thi IAM/cloud/database bên ngoài.
 
 ### Bộ 40 ID demo
 
@@ -322,7 +322,7 @@ User yêu cầu bỏ OTP nên các test hợp đồng OTP được thay bằng I
 
 ## Kiểm tra bản trình diễn
 
-Giữ đăng nhập ID-only và reviewer công khai theo lựa chọn của nhóm để quay video/trình diễn nhanh. Màn hình người gửi không render sentiment, expected result hoặc audit thô; reviewer vẫn có các thông tin này. Phân tách màn hình không phải cơ chế xác thực bổ sung cho các API public-demo.
+Giữ đăng nhập nhân viên chỉ bằng ID và bản trình diễn không cần tài khoản. Người chưa đăng nhập quản trị chỉ thao tác trên dữ liệu mẫu của chính trình duyệt đó (`v3_demo_sandboxes`, hết hạn sau 24 giờ không dùng, tối đa 1 MB mỗi vùng, 150 vùng và 20 vùng mỗi địa chỉ mạng, tức khoảng 150 MB trong trường hợp xấu nhất). Giám khảo cần xem hồ sơ đã lưu phải dùng ID IT kèm mã bí mật.
 
 Trước buổi trình diễn, kiểm tra máy in, VPN, reset có làm rõ, yêu cầu mở port nguy hiểm, DNS, hỏi tiếp, handoff và tra cứu lại trên desktop/mobile. Kiểm tra bằng lời gọi thật khi được phép, đối chiếu SHA và lưu receipt; dọn đúng ID dữ liệu giả lập vừa tạo sau khi lưu bằng chứng. Không chạy Verify bằng dữ liệu nghiệp vụ hoặc xóa theo điều kiện rộng.
 
@@ -351,7 +351,7 @@ Support Desk dùng ba ban điều phối `IT`, `COMMERCIAL`, `HR`; `decision.div
 
 Runtime API chỉ cho phép chế độ `public-demo` khi chạy production build; các giá trị khác bị chặn `ORGANIZATION_AUTH_REQUIRED` thay vì mặc nhiên bật truy cập không xác thực. Health báo `productionReady: false`; chưa có SSO/RBAC tổ chức thực tế. Không đưa dữ liệu công ty thật vào demo. Đánh giá go-live vẫn **Not ready** cho đến khi có xác thực, phân quyền từng ban, policy tổ chức và bằng chứng phục hồi/vận hành thật. Cấu hình Mongo/API key hoặc CI xanh không thay thế các điều kiện đó.
 
-Verify nghiệp vụ có bucket 90 request/phút/client sau khi server kiểm tra đúng fixture/run; request nội bộ giữ cùng client để không dùng chung bucket loopback giữa các lượt chạy. Intake thông thường vẫn 30/phút và mutation 15/phút. Bucket ingress 90/phút chặn body không hợp lệ; bộ nhớ limiter có giới hạn. Đây là limiter theo process của demo, không phải kiểm soát abuse phân tán.
+Verify nghiệp vụ có bucket 90 request/phút/client sau khi server kiểm tra đúng fixture/run; request nội bộ giữ cùng client để không dùng chung bucket loopback giữa các lượt chạy. Intake thông thường vẫn 30/phút và mutation 15/phút. Bucket ingress 90/phút chặn body không hợp lệ; bộ nhớ limiter có giới hạn. Đây là limiter theo process của demo, không phải kiểm soát abuse phân tán; chi phí model được chặn thêm bằng hạn mức ngày trong Mongo.
 
 Giữ `MONGODB_URI` và `MONGODB_DB` hiện có cho Support. App tạo index trên `v3_support_shared_faq` (TTL 7 ngày) và `v3_support_incidents` (unique activeKey), cùng index liên kết hồ sơ. Không dùng database identity để lưu ticket. Runtime Production thiếu Mongo sẽ từ chối lưu; cache lỗi được coi là miss, không tạo fallback lưu trữ Production khác.
 

@@ -2,7 +2,7 @@
 
 ## Đường demo Đề A trong vài phút
 
-1. Từ trang đầu chọn **Dành cho Admin**, đọc nhãn reviewer public demo,
+1. Từ trang đầu chọn **Dành cho Admin**, đọc nhãn **Dữ liệu mẫu**,
    bấm **Đã hiểu**; có thể bỏ qua tour. Không cần xin ID để chạy Verify.
 2. Chọn **Kiểm thử**, giữ **Đề A — 5 trường hợp**, bấm **Chạy toàn bộ test (5)**.
    Kiểm tra 3 AUTO/2 ESCALATE; không nhận PASS nếu readback API thất bại.
@@ -34,7 +34,7 @@ Thay đổi có AI assistance, tiếp nối commit `1ed0954` trên nhánh `codex
 - Có thể bấm **Tiếp theo** hoặc **Bỏ qua hướng dẫn**. Mỗi vai trò được ghi nhận ngay khi bắt đầu, nên thoát giữa chừng rồi quay lại cũng không lặp.
 - Cờ `vng-guide-v1:intro`, `sender`, `reviewer` nằm trong `sessionStorage`. Refresh và quay về trang chọn vai trò không lặp; đóng tab rồi mở link trong tab mới sẽ có hướng dẫn lại. Tab được trình duyệt khôi phục/nhân bản có thể giữ session theo hành vi của trình duyệt. Khi storage bị chặn, bộ nhớ trang là phương án dự phòng, không duy trì qua refresh.
 
-Người gửi có ID đã cấp có thể đăng nhập demo; “Nhân viên mới?” mở đơn cấp ID ba bước, lưu MongoDB và chờ IT duyệt. Luồng này không bắt buộc cho giám khảo dùng Support/Verify. Quyền xử lý ID cần role do server gán, không lấy quyền từ reviewer demo. Đăng nhập ID-only hiện không dùng OTP và không chứng minh danh tính người thật. Xem [hướng dẫn ID](../README.md#đăng-nhập-cấp-id-và-phạm-vi-quyền) và [kết quả bản tích hợp mới](https://github.com/dakiemdarktharr/vng-support/blob/cd50d826003f2e49e8d52b3e695ad6fe74fe15b7/docs/archive/IDENTITY-UX-DELIVERY.md).
+Người gửi có ID đã cấp có thể đăng nhập demo; “Nhân viên mới?” mở đơn cấp ID ba bước, lưu MongoDB và chờ IT duyệt. Luồng này không bắt buộc cho giám khảo dùng Support/Verify. Giám khảo dùng Support/Verify không cần tài khoản sẽ làm việc trên dữ liệu mẫu riêng. Quyền xử lý ID và hồ sơ đã lưu cần role do server gán cùng mã bí mật quản trị. Đăng nhập nhân viên bằng ID không dùng OTP và không chứng minh danh tính người thật. Xem [hướng dẫn ID](../README.md#đăng-nhập-cấp-id-và-phạm-vi-quyền) và [kết quả bản tích hợp mới](https://github.com/dakiemdarktharr/vng-support/blob/cd50d826003f2e49e8d52b3e695ad6fe74fe15b7/docs/archive/IDENTITY-UX-DELIVERY.md).
 
 ## URL / QR
 

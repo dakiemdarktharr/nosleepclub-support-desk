@@ -6,7 +6,7 @@ Every report includes `evidenceAssessment`: `declaredSplit` and `declaredSource`
 
 ## Contract
 
-POST `/api/support/evaluation` accepts JSON `{evaluation, proposal?}`. It uses the existing public-demo reviewer gate, body-size and mutation-rate limits. The gate is not authentication of a reviewer. No database write, model call, raw question or feedback text is accepted. Outputs are `caller-declared-unverified`, never verified human evidence.
+POST `/api/support/evaluation` accepts JSON `{evaluation, proposal?}`. It is public: it uses body-size and mutation-rate limits, computes only from the posted numbers, and reads no stored data. No database write, model call, raw question or feedback text is accepted. Outputs are `caller-declared-unverified`, never verified human evidence.
 
 `evaluation`: datasetId (pseudonymous identifier), split (`development` or `held-out`), evidence (`synthetic` or `consented-anonymized`), policyVersion, sourceRevision (40 hex characters), developmentCaseIds, rows (at most 1000). Each row has caseId, expectedAction, actualAction (or null for unavailable), observedAt (UTC ISO), optional confidence [0,1], and review `{reviewerId, labelledBeforeRun:true}`. Actions are AUTO_APPROVE, NEEDS_INFORMATION and ESCALATE. IDs must be letters, digits, hyphens or underscores; keep names and private input out.
 

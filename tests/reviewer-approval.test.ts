@@ -5,6 +5,7 @@ import { resetSupportTestStore } from "@/lib/support-repository";
 import * as model from "@/lib/support-model";
 import { submitSupport } from "@/services/support";
 import { feedbackSupport, reviewSupport } from "@/services/review";
+vi.mock("@/lib/support-access", () => import("./helpers/reviewer-access"));
 
 beforeEach(() => {
   vi.stubEnv("AI_PROVIDER", "mock");

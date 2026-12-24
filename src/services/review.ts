@@ -23,6 +23,7 @@ import {
 import { createAssistanceWithFallback as createAssistance, modelFailure, type ModelOptions } from "@/lib/support-model";
 import { completeAnalysis, auditEvent, prepareInput } from "./support";
 import { verifyApproval } from "./approvals";
+import { isEmployeeIdentityField } from "@/domain/employee-identity";
 
 const reviewSchema = z
   .object({
@@ -447,7 +448,8 @@ export async function clarifySupport(id: string, value: unknown, options: ModelO
     rawText: [current.input.rawText, input.rawText].filter(Boolean).join("\n"),
     fields: {
       ...current.input.fields,
-      ...input.fields,
+      // The sender identity decides who may open this ticket; a reply cannot change it.
+      ...Object.fromEntries(Object.entries(input.fields).filter(([field]) => !isEmployeeIdentityField(field))),
       ...(resolvedRestart ? { resetType: "restart" } : {}),
     },
   });

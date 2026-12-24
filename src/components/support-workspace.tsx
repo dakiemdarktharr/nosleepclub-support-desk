@@ -2,6 +2,7 @@
 import { incidentTopic } from "@/domain/shared-support";
 import { companyServiceGroups, isCompanyService } from "@/domain/company-support";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { GuestRequestHistory } from "./guest-request-history";
 import { rememberGuestRequest } from "@/lib/guest-request-history";
 import { identityApi } from "@/components/identity-ui";
@@ -65,12 +66,14 @@ const familiar: ServiceGroup[] = [
 export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
   const router = useRouter();
   const [account, setAccount] = useState<{ id: string; assurance: string } | null>(null);
+  const [sessionChecked, setSessionChecked] = useState(guest);
   useEffect(() => {
     if (guest) return;
     let active = true;
     void identityApi<{ id: string; assurance: string; department?: string }>("session").then((session) => {
       if (active) { setAccount(session); setInput((current) => ({ ...current, fields: { ...current.fields, employeeId: session.id, ...(session.department ? { department: session.department } : {}) } })); }
-    }).catch(() => { /* Public judge demo remains available without an account. */ });
+    }).catch(() => { /* Public judge demo remains available without an account. */ })
+      .finally(() => { if (active) setSessionChecked(true); });
     return () => { active = false; };
   }, [guest]);
   const [input, setInput] = useState<SupportInput>({
@@ -198,6 +201,9 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
         Bạn cứ mô tả vấn đề bằng lời của mình. Chúng tôi sẽ giúp bạn tìm hướng
         xử lý phù hợp.
       </p>
+      {sessionChecked && !account && <p className="identity-note">
+        <strong>Dữ liệu mẫu:</strong> yêu cầu gửi ở đây chỉ để dùng thử, nhân viên hỗ trợ thật không nhận được. Đừng nhập thông tin thật. <Link className="identity-text-link" href="/login">Đăng nhập bằng ID</Link> để gửi yêu cầu thật.
+      </p>}
       <ol className="flow-steps" aria-label="Các bước gửi yêu cầu">
         <li aria-current={!preview ? "step" : undefined}>1. Mô tả</li>
         <li aria-current={preview ? "step" : undefined}>

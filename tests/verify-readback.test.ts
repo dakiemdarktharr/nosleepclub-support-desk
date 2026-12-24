@@ -9,13 +9,14 @@ import { GET as metrics } from "@/app/api/support/metrics/route";
 import { parseSupportQuery, supportPage } from "@/lib/support-query";
 import { supportDatabase } from "@/lib/support-repository";
 import * as repository from "@/lib/support-repository";
+vi.mock("@/lib/support-access", () => import("./helpers/reviewer-access"));
 
 beforeEach(() => { vi.stubEnv("MONGODB_URI", ""); vi.stubEnv("AI_PROVIDER", "mock"); resetSupportTestStore(); });
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 const api: typeof fetch = async (url) => {
   const request = new Request(`http://localhost${url}`);
   if (String(url).startsWith("/api/support/events?")) return events(request);
-  if (String(url) === "/api/support/metrics") return metrics();
+  if (String(url) === "/api/support/metrics") return metrics(request);
   if (String(url).startsWith("/api/support/requests?")) return list(request);
   return detail(request, { params: Promise.resolve({ id: String(url).split("/").at(-1)! }) });
 };

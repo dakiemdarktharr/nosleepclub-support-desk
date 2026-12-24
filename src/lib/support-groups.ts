@@ -7,6 +7,7 @@ import { REVIEW_MESSAGE_MAX_LENGTH } from "@/domain/reviewer-messages";
 import { listSupportRequests, supportDatabase, SupportError } from "./support-repository";
 import { matchesSupportQuery, summarizeSupport, supportDivisionFilter, type SupportQuery } from "./support-query";
 import { requestDivision, type SupportDivision } from "@/domain/support-divisions";
+import { scopedMap } from "./data-scope";
 
 type Group = { id: string; topic: string; members: GroupCandidate[] };
 type ReplyRecord = {
@@ -20,7 +21,8 @@ type ReplyRecord = {
   recipients: Array<{ id: string; version: number }>;
 };
 const runtime = globalThis as typeof globalThis & { supportGroupReplies?: Map<string, ReplyRecord> };
-const memory = (): Map<string, ReplyRecord> => runtime.supportGroupReplies ??= new Map<string, ReplyRecord>();
+const memory = () =>
+  scopedMap<ReplyRecord>("groupReplies", () => (runtime.supportGroupReplies ??= new Map()));
 const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const groupIdSchema = z.string().regex(/^[a-f0-9]{64}$/);
 

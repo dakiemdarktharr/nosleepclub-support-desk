@@ -7,6 +7,7 @@ import { extractWithModel } from "@/lib/support-model";
 import { resetSupportTestStore } from "@/lib/support-repository";
 import { POST } from "@/app/api/support/requests/route";
 import type { SupportInput } from "@/domain/contracts";
+vi.mock("@/lib/support-access", () => import("./helpers/reviewer-access"));
 beforeEach(() => {
   vi.stubEnv("AI_PROVIDER", "mock");
   vi.stubEnv("MONGODB_URI", "");

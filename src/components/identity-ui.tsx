@@ -5,11 +5,12 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { applicationInputSchema, environments, operations, resources, scopeKey, scopeRisk, scopeSchema, type JobProfile, type Scope } from "@/domain/identity";
 import { Alert, Button } from "./ui";
+import { BrowserApiError } from "@/lib/browser-api";
 
 export async function identityApi<T>(path: string, body?: unknown, headers?: HeadersInit): Promise<T> {
   const response = await fetch(`/api/identity/${path}`, { method: body === undefined ? "GET" : "POST", cache: "no-store", headers: { "content-type": "application/json", ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   const result = await response.json();
-  if (!response.ok || !result.success) throw new Error(result.error?.message || "Chưa kết nối được hệ thống ID. Thử lại sau.");
+  if (!response.ok || !result.success) throw new BrowserApiError(result.error?.message || "Chưa kết nối được hệ thống ID. Thử lại sau.", result.error?.code);
   return result.data as T;
 }
 export const identityStatus = { PENDING: "Chờ quản trị viên duyệt", ID_CONFLICT: "Quản trị viên đang xử lý trùng ID", APPROVED: "Đã cấp ID", REJECTED: "Quản trị viên đã từ chối" };
@@ -19,6 +20,8 @@ export function ScopeList({ scopes }: { scopes: Scope[] }) {
 export function LoginPanel() {
   const router = useRouter();
   const [id, setId] = useState("");
+  const [secret, setSecret] = useState("");
+  const [needsSecret, setNeedsSecret] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   return <section className="identity-login" aria-labelledby="login-title">
@@ -26,19 +29,24 @@ export function LoginPanel() {
     <form className="identity-form" onSubmit={async (event) => {
       event.preventDefault(); setError(""); setBusy(true);
       try {
-        const result = await identityApi<{ canReviewIds: boolean }>("login", { employeeId: id });
+        const result = await identityApi<{ canReviewIds: boolean }>("login", { employeeId: id, ...(needsSecret && secret ? { secret } : {}) });
         router.push(result.canReviewIds ? "/identity/review" : "/send-help"); router.refresh();
-      } catch (cause) { setError(cause instanceof Error ? cause.message : "Chưa đăng nhập được. Thử lại."); }
+      } catch (cause) {
+        const code = cause instanceof BrowserApiError ? cause.code : undefined;
+        if (code === "ADMIN_SECRET_REQUIRED" || code === "ADMIN_SECRET_INVALID") setNeedsSecret(true);
+        setError(cause instanceof Error ? cause.message : "Chưa đăng nhập được. Thử lại.");
+      }
       finally { setBusy(false); }
     }}>
-      <label htmlFor="login-id">ID nhân viên</label><input id="login-id" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={32} value={id} disabled={busy} onChange={(event) => setId(event.target.value)} />
+      <label htmlFor="login-id">ID nhân viên</label><input id="login-id" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={32} value={id} disabled={busy} onChange={(event) => { setId(event.target.value); setNeedsSecret(false); setSecret(""); }} />
+      {needsSecret && <><label htmlFor="login-secret">Mã bí mật quản trị</label><input id="login-secret" type="password" autoComplete="current-password" required maxLength={200} value={secret} disabled={busy} autoFocus onChange={(event) => setSecret(event.target.value)} /></>}
       {error && <Alert tone="error">{error}</Alert>}
       <Button disabled={busy}>{busy ? "Đang xử lý…" : "Đăng nhập"}</Button>
     </form>
     <GuestEntryLink className="button secondary guest-entry">Đăng nhập không cần tài khoản</GuestEntryLink>
     <Link className="identity-text-link" href="/identity/new">Nhân viên mới?</Link>
 
-    <details className="login-options"><summary>Hướng dẫn & tùy chọn</summary><p>Đăng nhập chỉ bằng ID là chế độ demo, chưa xác minh người sử dụng. ID có vai trò quản trị danh tính mở trang cấp ID; người biết ID quản trị có thể mạo danh. Chỉ dùng dữ liệu giả lập.</p><div className="identity-links"><Link href="/identity/track">Theo dõi đơn cấp ID</Link><Link href="/help">Hướng dẫn sử dụng</Link><button type="button" onClick={() => window.dispatchEvent(new Event("vng-open-guide"))}>Hướng dẫn demo</button><Link href="/send-help">Trải nghiệm demo</Link></div></details>
+    <details className="login-options"><summary>Hướng dẫn & tùy chọn</summary><p>Đăng nhập nhân viên chỉ bằng ID là chế độ demo, chưa xác minh người sử dụng; chỉ dùng dữ liệu giả lập. Tài khoản quản trị cần thêm mã bí mật do người vận hành cấp.</p><div className="identity-links"><Link href="/identity/track">Theo dõi đơn cấp ID</Link><Link href="/help">Hướng dẫn sử dụng</Link><button type="button" onClick={() => window.dispatchEvent(new Event("vng-open-guide"))}>Hướng dẫn demo</button><Link href="/send-help">Trải nghiệm demo</Link></div></details>
   </section>;
 }
 export function ScopeEditor({ value, onChange }: { value: Scope[]; onChange: (value: Scope[]) => void }) {

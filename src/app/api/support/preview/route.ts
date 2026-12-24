@@ -4,17 +4,21 @@ import {
   supportApi,
   supportBody,
 } from "@/lib/support-http";
+import { asIntake } from "@/lib/support-access";
 import { previewSupport } from "@/services/support";
 import { measureSupportStage, supportMeasurements, withSupportMeasurements } from "@/lib/support-telemetry";
 export async function POST(request: Request) {
   return withSupportMeasurements(async () => {
     const response = await supportApi(async () => {
-      const body = await measureSupportStage("validationAuth", async () => {
+      const raw = await measureSupportStage("validationAuth", async () => {
         enforceDemoRateLimit(request, "intake");
-        return requireEmployeeIdentity(await supportBody(request), request);
+        return supportBody(request);
       });
-      const result = await previewSupport(body);
-      return { ...result, diagnostics: supportMeasurements() };
+      return asIntake(request, raw, async () => {
+        const body = await measureSupportStage("validationAuth", () => requireEmployeeIdentity(raw, request));
+        const result = await previewSupport(body);
+        return { ...result, diagnostics: supportMeasurements() };
+      });
     });
     const metrics = supportMeasurements();
     if (metrics) response.headers.set("Server-Timing", [

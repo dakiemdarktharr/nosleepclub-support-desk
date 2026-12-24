@@ -4,6 +4,8 @@ import type {
   SupportPreview,
   SupportSummary,
 } from "@/domain/contracts";
+import { dataScope, scopedMap } from "./data-scope";
+import { reserveDailyModelCall } from "./model-budget";
 
 export class SupportError extends Error {
   constructor(
@@ -24,9 +26,17 @@ type Runtime = {
 };
 const runtime = globalThis as typeof globalThis & Runtime;
 function memory() {
-  return (runtime.supportV3Requests ??= new Map());
+  return scopedMap<SupportRequest>("requests", () => (runtime.supportV3Requests ??= new Map()));
 }
+function previewMemory() {
+  return scopedMap<SupportPreview>("previews", () => (runtime.supportV3Previews ??= new Map()));
+}
+/** Database for ticket data. Demo callers get none, so they cannot query stored records. */
 export function supportDatabase() {
+  return dataScope().demo ? null : liveSupportDatabase();
+}
+/** Only for health checks, sandbox documents and budget counters; never for tickets. */
+export function liveSupportDatabase() {
   if (process.env.MONGODB_URI) {
     runtime.supportV3Mongo ??= new MongoClient(process.env.MONGODB_URI, {
       maxPoolSize: 3,
@@ -170,9 +180,9 @@ export async function updateSupportRequest(
   return structuredClone(draft);
 }
 export async function reserveModelAttempt(now = new Date()): Promise<boolean> {
-  // Production no longer imposes an app-level daily model-call budget.
-  // Keep an in-memory guard only in tests so accidental provider traffic is bounded.
-  if (process.env.NODE_ENV !== "test") return true;
+  if (process.env.NODE_ENV !== "test" || process.env.AI_BUDGET_TEST === "true")
+    return reserveDailyModelCall(liveSupportDatabase, dataScope().caller, now);
+  // Unit tests keep a small in-memory guard so accidental provider traffic is bounded.
   const configured = Number(process.env.AI_TEST_MAX_ATTEMPTS ?? 20);
   const limit =
     Number.isInteger(configured) && configured >= 0
@@ -192,7 +202,6 @@ export async function reserveModelAttemptForModel(
   _model: string,
   now = new Date(),
 ): Promise<boolean> {
-  // Production has no app-level daily call cap; tests retain a traffic guard.
   return reserveModelAttempt(now);
 }
 export function resetSupportTestStore() {
@@ -211,7 +220,7 @@ export async function saveSupportPreview(preview: SupportPreview) {
     await collection.createIndex({ id: 1 }, { unique: true });
     await collection.insertOne(preview);
   } else {
-    const rows = (runtime.supportV3Previews ??= new Map());
+    const rows = previewMemory();
     for (const [id, item] of rows)
       if (+item.expiresAt <= Date.now()) rows.delete(id);
     rows.set(preview.id, structuredClone(preview));
@@ -223,7 +232,7 @@ export async function getSupportPreview(
   const db = supportDatabase();
   return db
     ? db.collection<SupportPreview>("v3_support_previews").findOne({ id })
-    : structuredClone(runtime.supportV3Previews?.get(id) ?? null);
+    : structuredClone(previewMemory().get(id) ?? null);
 }
 export async function listSupportSummaries(): Promise<SupportSummary[]> {
   const db = supportDatabase();

@@ -22,6 +22,7 @@ import {
 } from "@/domain/answer-safety";
 import type { KnowledgeArticle } from "@/domain/knowledge";
 import { reserveModelAttemptForModel, supportDatabase } from "./support-repository";
+import { dataScope } from "./data-scope";
 import { startSupportStage, recordAnswerCache } from "./support-telemetry";
 
 const conversationAnswerStyleInstructions =
@@ -109,6 +110,8 @@ export async function retrievePublicWeb(
   const plan = webPlan(context);
   if (!plan) return { text: "", sources: [], state: "not_needed" as const };
   if (
+    // Sample-data visitors never trigger paid web search.
+    dataScope().demo ||
     process.env.AI_WEB_SEARCH !== "true" ||
     process.env.AI_PROVIDER !== "openai" ||
     options.run ||

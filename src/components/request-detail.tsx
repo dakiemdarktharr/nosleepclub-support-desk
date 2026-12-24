@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import type { SupportRequest } from "@/domain/contracts";
 import { allFields } from "@/domain/catalog";
 import { displayId, statusLabels, optionName } from "@/domain/presentation";
-import { browserApi } from "@/lib/browser-api";
+import { browserApi, BrowserApiError } from "@/lib/browser-api";
 import { Alert, Button, Card, Textarea } from "./ui";
 import { SupportResult } from "./support-result";
 import { SupportField } from "./support-field";
@@ -41,8 +41,10 @@ export function RequestDetail({ id }: { id: string }) {
       .then((result) => {
         if (current) setRequest(result);
       })
-      .catch(() => {
-        if (current) setError("Không thể tải yêu cầu. Thử tải lại.");
+      .catch((cause: unknown) => {
+        if (current) setError(cause instanceof BrowserApiError && cause.code === "NOT_FOUND"
+          ? "Không thể tải yêu cầu. Nếu đã gửi bằng ID nhân viên, hãy đăng nhập đúng ID rồi thử lại."
+          : "Không thể tải yêu cầu. Thử tải lại.");
       });
     return () => {
       current = false;

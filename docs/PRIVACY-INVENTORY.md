@@ -42,11 +42,17 @@ nhãn nguồn. Nội dung, evidence và explanation sentiment vẫn đi qua reda
 validation trước persistence. Feedback lưu assessment đã kiểm tra cùng nguồn
 model/fallback khi có; dữ liệu lịch sử thiếu trường này không được backfill.
 
-- Reviewer Support là **public demo**, không xác thực thành viên/team. Bộ lọc
-  hàng đợi chỉ để tìm hồ sơ. Nhãn này được hiển thị trong reviewer cả mobile.
-- Sender ID-only có assurance demo; không phải production authentication.
-  IT duyệt ID cũng dùng phiên ID-only demo + role server theo cấu hình hiện tại;
-  tên job/header không tạo quyền. Không coi ID-only là xác minh chủ tài khoản.
+- Dữ liệu đã lưu chỉ đọc được qua phiên `identity-admin` mở bằng mã bí mật
+  quản trị, hoặc (riêng từng hồ sơ) qua phiên của chính ID đã gửi. Bộ lọc hàng
+  đợi và nhãn team chỉ để tìm hồ sơ, không phải phân quyền theo team.
+- Người chưa đăng nhập quản trị dùng dữ liệu mẫu riêng (`v3_demo_sandboxes`,
+  gồm nội dung họ tự nhập sau khi che, xóa sau 24 giờ không dùng). Ai có mã đầy
+  đủ của hồ sơ mẫu thì mở được hồ sơ đó.
+- `v3_model_budget` chỉ giữ số đếm theo ngày và hash địa chỉ mạng, xóa sau
+  khoảng 3 ngày. Vùng dữ liệu mẫu cũng giữ hash địa chỉ mạng để giới hạn số vùng.
+- Sender ID-only có assurance demo; không phải production authentication. Người
+  biết ID nhân viên đăng nhập được thành nhân viên đó; không coi ID-only là xác
+  minh chủ tài khoản. Tên job/header không tạo quyền.
 - Identity Mongo có transaction/index/session controls nhưng chưa có integration
   evidence trên replica set thật trong lượt này. Support smoke standalone không
   chứng minh transaction của identity.

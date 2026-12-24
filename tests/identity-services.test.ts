@@ -102,6 +102,7 @@ it("rolls back profile/account/decision when audit writing fails", async () => {
 it("fails all application writes when Mongo is unavailable", async () => {
   fake.unavailable = true; await expect(submitIdentityApplication(input())).rejects.toThrow("DB_UNAVAILABLE"); expect(fake.rows).toEqual({});
 });
+const adminSecret = "synthetic-admin-secret-for-tests";
 async function account() { const request = input(); await submitIdentityApplication(request); await decideIdentityApplication(request.id, decision, "verified-it"); return fake.rows.identity_employees[0]; }
 it("permits an active issued ID but ordinary accounts cannot approve identities", async () => {
   const employee = await account();
@@ -125,9 +126,10 @@ it("binds submitted Support identity to the active session instead of trusting c
   expect((await requireEmployeeIdentity({ ...body, fields: { ...body.fields, employeeId: "ALPHANVGL" } }, request)).fields.employeeId).toBe("alphanvgl");
 });
 it("allows only operator-assigned IT roles and rechecks revocation on every request", async () => {
+  vi.stubEnv("ADMIN_LOGIN_SECRET", adminSecret);
   const employee = await account(); employee.roles = ["identity-admin"];
   const relay = vi.fn(); vi.stubGlobal("fetch", relay);
-  const login = await startIdentityLogin({ employeeId: "alphanvgl" });
+  const login = await startIdentityLogin({ employeeId: "alphanvgl", secret: adminSecret });
   expect(login).toMatchObject({ assurance: "demo", canReviewIds: true });
   expect(login).not.toHaveProperty("challengeId"); expect(relay).not.toHaveBeenCalled();
   expect(fake.rows.identity_sessions[0].hash).toBe(identityHash(login.token));
@@ -144,8 +146,9 @@ it.each([{ verified: true }, { roles: ["identity-admin"] }, { assurance: "verifi
   },
 );
 it("rejects expired sessions even for an IT account", async () => {
+  vi.stubEnv("ADMIN_LOGIN_SECRET", adminSecret);
   const employee = await account(); employee.roles = ["identity-admin"];
-  const login = await startIdentityLogin({ employeeId: "alphanvgl" });
+  const login = await startIdentityLogin({ employeeId: "alphanvgl", secret: adminSecret });
   fake.rows.identity_sessions[0].expiresAt = new Date(0);
   await expect(requireIdentitySession(new Request("http://localhost", { headers: { cookie: `vng_identity=${login.token}` } }), true)).rejects.toMatchObject({ status: 401 });
 });

@@ -26,7 +26,7 @@ cấp. Standard agent xem hàng đợi được cấp và chỉ sửa/chuyển t
    tra không giữ chỗ, không cấp hạ tầng hoặc đổi quyết định ticket Support.
 
 Nếu sổ chưa khởi tạo, liên hệ operator theo [RUNBOOK](../RUNBOOK.md#sổ-quyền-và-quota-demo).
-Đăng nhập ID-only và mọi bản ghi ở đây đều là demo, không chứng minh danh tính,
+Đăng nhập và mọi bản ghi ở đây đều là demo, không chứng minh danh tính,
 approval ITSM hoặc quyền IAM thật. Chỉ dùng dữ liệu giả lập; xem [contract](decisions/DEMO-AUTHORITY-CONTRACT.md).
 
 
@@ -64,7 +64,7 @@ Mở **Dành cho Admin → Yêu cầu cần xử lý**. Tìm theo nội dung, m�
 
 Mở hồ sơ để xem **Yêu cầu nguyên văn** (đã che thông tin nhạy cảm) và **Tóm tắt yêu cầu** bằng Luna. Nếu tóm tắt chưa khả dụng, vẫn đọc được nguyên văn và xử lý hồ sơ; có nút thử lại. Tóm tắt chỉ giúp đọc nhanh, không tự duyệt hoặc gửi tin nhắn. Bấm **Xem lịch sử & bằng chứng** để mở hướng dẫn đã gửi, dữ kiện, phòng ban, thời điểm, lý do chuyển tiếp và audit. Mục phân tích nội bộ hiển thị sentiment khi tiếp nhận và trong phản hồi; màn hình người gửi chỉ hiển thị tiến trình dễ hiểu. Có thể yêu cầu bổ sung, duyệt, từ chối, dừng, điều chỉnh quyết định hoặc ghi nhận hoàn tất tùy trạng thái; server kiểm tra chuyển trạng thái, version và lý do. Với đơn đang chờ nhân viên hoặc chờ bổ sung, **Duyệt yêu cầu** khả dụng ngay, không bắt buộc nhập tin nhắn và không phải chờ Luna. Bấm duyệt chuyển trạng thái sang **Nhân viên đã duyệt**, lưu audit và thông báo trên trang theo dõi. Quyết định policy ban đầu vẫn giữ nguyên; duyệt hồ sơ không cấp quyền hay thực thi thao tác hạ tầng. Hoàn tất và điều chỉnh sang đã duyệt vẫn kiểm tra điều kiện riêng. Xem [hợp đồng duyệt thủ công](HUMAN-REVIEW-APPROVAL.md). Thao tác dừng/điều chỉnh cập nhật workflow và audit, **không hoàn tác tài nguyên bên ngoài**.
 
-Không gian reviewer hỗ trợ hiện là **public demo**, tách khỏi quyền IT duyệt ID. Nhãn team và bộ lọc không xác thực thành viên nhóm, cấp thẩm quyền hoặc gửi thông báo cho người thật.
+Khi chưa đăng nhập quản trị, không gian hỗ trợ là **bản thử trên dữ liệu mẫu**: hồ sơ mẫu và hồ sơ bạn gửi ở phiên khách chỉ trình duyệt này thấy, và được xóa sau 24 giờ không dùng. Muốn xử lý hồ sơ đã lưu, đăng nhập ID IT kèm mã bí mật quản trị. Nhãn team và bộ lọc không xác thực thành viên nhóm, cấp thẩm quyền hoặc gửi thông báo cho người thật.
 
 ### Giám khảo: Verify và input mới
 

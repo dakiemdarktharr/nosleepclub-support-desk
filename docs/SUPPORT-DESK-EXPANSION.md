@@ -9,7 +9,7 @@
 - Hỏi quy trình có thể nhận hướng dẫn chuẩn bị an toàn. Nghỉ phép, thanh toán, hợp đồng, quyền lợi và thay đổi dữ liệu cần người phụ trách. Không bịa chính sách VNG, số ngày phép, hạn mức, SLA hoặc hành động bên ngoài.
 - Vấn đề riêng tư và nguy hiểm vật lý đã nhận diện không gửi sang model bên ngoài. Câu hỏi chính sách giữ giới hạn nguồn đã xác minh; hướng dẫn không xác nhận quyền lợi.
 - Nhiều yêu cầu thuộc các ban khác nhau cần tách/làm rõ; rủi ro bảo mật kỹ thuật vẫn ưu tiên Ban IT. Cache không chia sẻ hồ sơ nhân sự, thương mại hoặc dữ liệu cá nhân.
-- Tab là điều phối trong demo, **không phải RBAC hoặc bằng chứng đã thông báo cho chuyên viên**. Phiên ID-only/reviewer công khai chưa phù hợp dữ liệu thật.
+- Tab là điều phối trong demo, **không phải RBAC hoặc bằng chứng đã thông báo cho chuyên viên**. Đăng nhập nhân viên chỉ bằng ID chưa phù hợp dữ liệu thật.
 
 ## Kiểm chứng
 
@@ -23,7 +23,7 @@ Kết luận: **Not ready** cho dữ liệu doanh nghiệp thật. CI xanh chứ
 
 | Mức | Phê bình | Xử lý / bằng chứng cần có |
 | --- | --- | --- |
-| P0 | Reviewer công khai và ID-only cho phép người biết ID vào demo; tab không cô lập dữ liệu theo quyền. | Giữ giới hạn demo; chặn API khi chọn môi trường production chưa có xác thực tổ chức. SSO, quyền chuyên viên theo ban và thu hồi phiên cần tích hợp tổ chức thực tế trước pilot dữ liệu thật. |
+| P0 | Đăng nhập nhân viên chỉ bằng ID cho phép người biết ID vào tài khoản đó; tab không cô lập dữ liệu theo ban. | Giữ giới hạn demo; chặn API khi chọn môi trường production chưa có xác thực tổ chức. SSO, quyền chuyên viên theo ban và thu hồi phiên cần tích hợp tổ chức thực tế trước pilot dữ liệu thật. |
 | P0 | Áp rule kỹ thuật vào lương, tiền và hợp đồng có thể tạo quyết định sai thẩm quyền. | Policy công ty có rule ID, chỉ hướng dẫn chuẩn bị hoặc chuyển owner; không thực thi nghiệp vụ. |
 | P0 | Nội dung cá nhân có thể bị đưa vào model hoặc cache dùng chung. | Bypass model cho nhóm riêng tư đã xác định; mở rộng redaction; cấm cache/gộp trả lời các nhóm này. Không tuyên bố regex ẩn danh được mọi PII. |
 | P1 | Ghép từ khóa nghiệp vụ có thể đánh cắp yêu cầu hạ tầng có cùng từ trong mục đích. | Giữ precedence cho thao tác kỹ thuật, test lại corpus cũ và ca đối chứng. |

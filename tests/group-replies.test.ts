@@ -14,6 +14,7 @@ import { feedbackSupport, reviewSupport } from "@/services/review";
 import type { SupportRequest } from "@/domain/contracts";
 import * as repository from "@/lib/support-repository";
 import type { Db } from "mongodb";
+vi.mock("@/lib/support-access", () => import("./helpers/reviewer-access"));
 
 beforeEach(() => {
   vi.stubEnv("AI_PROVIDER", "mock"); vi.stubEnv("MONGODB_URI", "");

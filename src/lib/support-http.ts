@@ -6,6 +6,8 @@ import { employeeIdentityError } from "@/domain/employee-identity";
 import { safeInput } from "@/domain/text";
 import { validateVerificationInput } from "@/services/verification";
 import { requireIdentitySession, sessionToken } from "./identity-auth";
+import { dataScope } from "./data-scope";
+import { clientKey } from "./client-key";
 
 type RateWindow = { startedAt: number; count: number };
 type SupportHttpRuntime = { supportRateLimits?: Map<string, RateWindow> };
@@ -85,18 +87,6 @@ export async function supportBody(request: Request) {
     throw new SupportError("VALIDATION_ERROR", "JSON không hợp lệ.", 422);
   }
 }
-export function requireDemoReviewer() {
-  if (
-    process.env.NODE_ENV === "production" &&
-    process.env.SUPPORT_ACCESS_MODE !== "public-demo"
-  )
-    throw new SupportError(
-      "REVIEW_NOT_ENABLED",
-      "Reviewer công khai chỉ dùng cho demo đã bật rõ ràng.",
-      403,
-    );
-  return "public-demo-reviewer";
-}
 export async function requireEmployeeIdentity(value: unknown, request?: Request) {
   const input = supportInputSchema.parse(value);
   // Guest support is independent of Mongo identity and existing cookies.
@@ -134,11 +124,7 @@ export function enforceDemoRateLimit(
   // Isolated cache fixtures can restore 42 synthetic queue records after a run.
   // Allow the run plus restoration; ordinary intake/mutation limits stay unchanged.
   const limit = ["verify", "ingress"].includes(scope) ? 90 : scope === "cache-verify" ? 120 : scope === "intake" ? 30 : 15;
-  const client =
-    request.headers.get("x-real-ip") ||
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "anonymous";
-  const key = `${scope}:${client.slice(0, 80)}`;
+  const key = `${scope}:${clientKey(request)}`;
   const limits = (httpRuntime.supportRateLimits ??= new Map());
   const current = limits.get(key);
   if (!current || now - current.startedAt >= windowMs) {
@@ -161,9 +147,11 @@ export const requestId = (id: string) => z.string().uuid().parse(id);
 export function verifyModelOptions(request: Request) {
   const fault = request.headers.get("x-support-model-simulation");
   if (!fault) return {};
+  // Stored data accepts simulated faults from reviewers only.
+  const { demo, caller } = dataScope();
   if (
-    process.env.SUPPORT_VERIFY_FAULTS !== "true" &&
-    process.env.NODE_ENV === "production"
+    process.env.NODE_ENV === "production" &&
+    (process.env.SUPPORT_VERIFY_FAULTS !== "true" || (!demo && caller.tier !== "reviewer"))
   )
     throw new SupportError(
       "SIMULATION_DISABLED",

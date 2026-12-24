@@ -1,10 +1,11 @@
 import type { VerifyRun } from "@/domain/verification";
 import { supportDatabase, SupportError } from "./support-repository";
+import { scopedMap } from "./data-scope";
 const runtime = globalThis as typeof globalThis & {
   supportVerifyRuns?: Map<string, VerifyRun>;
 };
 const memory = () =>
-  (runtime.supportVerifyRuns ??= new Map<string, VerifyRun>());
+  scopedMap<VerifyRun>("verifyRuns", () => (runtime.supportVerifyRuns ??= new Map()));
 export async function insertVerifyRun(run: VerifyRun) {
   const db = supportDatabase();
   if (db) await db.collection<VerifyRun>("v3_verify_runs").insertOne(run);

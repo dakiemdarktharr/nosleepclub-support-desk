@@ -13,6 +13,7 @@ import { POST, GET as queue } from "@/app/api/support/requests/route";
 import { GET as detail } from "@/app/api/support/requests/[id]/route";
 import { GET as events } from "@/app/api/support/events/route";
 import { GET as metrics } from "@/app/api/support/metrics/route";
+vi.mock("@/lib/support-access", () => import("./helpers/reviewer-access"));
 
 const groups = [
   "device_guidance", "network_account_guidance", "missing_facts", "security_controls",
@@ -51,7 +52,7 @@ const applicationApi: typeof fetch = async (url, init) => {
   const request = new Request(`http://localhost${url}`, init);
   if (init?.method === "POST") return POST(request);
   if (String(url).startsWith("/api/support/events?")) return events(request);
-  if (String(url) === "/api/support/metrics") return metrics();
+  if (String(url) === "/api/support/metrics") return metrics(request);
   if (String(url).startsWith("/api/support/requests?")) return queue(request);
   return detail(request, { params: Promise.resolve({ id: String(url).split("/").at(-1)! }) });
 };

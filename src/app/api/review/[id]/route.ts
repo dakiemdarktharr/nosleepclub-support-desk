@@ -2,9 +2,9 @@ import {
   supportApi,
   supportBody,
   requestId,
-  requireDemoReviewer,
   enforceDemoRateLimit,
 } from "@/lib/support-http";
+import { asReviewer } from "@/lib/support-access";
 import { reviewSupport } from "@/services/review";
 export async function POST(
   request: Request,
@@ -12,11 +12,8 @@ export async function POST(
 ) {
   return supportApi(async () => {
     enforceDemoRateLimit(request, "mutation");
-    const actor = requireDemoReviewer();
-    return reviewSupport(
-      requestId((await context.params).id),
-      await supportBody(request),
-      actor,
-    );
+    const id = requestId((await context.params).id);
+    return asReviewer(request, async (actor) =>
+      reviewSupport(id, await supportBody(request), actor), { requestId: id });
   });
 }

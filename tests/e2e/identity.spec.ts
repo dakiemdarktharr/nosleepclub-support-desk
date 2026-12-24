@@ -98,7 +98,7 @@ test("ID-only login routes an IT role to review without an OTP step", async ({ p
   await page.getByLabel("ID nhân viên", { exact: true }).fill("itnvgl");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await expect(page).toHaveURL(/\/identity\/review$/);
-  await expect(page.getByText(/người biết ID quản trị/i)).toBeVisible();
+  await expect(page.getByText(/nhân viên đăng nhập chỉ bằng ID, chưa xác minh danh tính/i)).toBeVisible();
   const retired = await request.post("/api/identity/verify", { data: {} });
   expect(retired.status()).toBe(410);
   expect(retired.headers()["set-cookie"]).toBeUndefined();

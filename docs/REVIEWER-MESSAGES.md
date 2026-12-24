@@ -10,7 +10,7 @@ Nút **Gửi cho người gửi** gửi nội dung trong ô **Tin nhắn cho ng�
 
 - `POST /api/review/:id`: `{ version, action: "SEND_MESSAGE", reason }`. Tin nhắn được trim, dài 1–2.000 ký tự và đi qua redaction hiện có.
 - Chỉ gửi khi trạng thái là `AUTO_APPROVED`, `NEEDS_INFORMATION`, `ESCALATED` hoặc `APPROVED_BY_HUMAN`. Hồ sơ chưa phân tích xong/đã kết thúc không nhận tin mới qua thao tác này.
-- API giữ quyền reviewer demo, kiểm tra origin, rate limit và version. Gửi tin không gọi AI hoặc thực thi thay đổi hạ tầng.
+- API yêu cầu phiên quản trị cho hồ sơ đã lưu (người khác chỉ tác động lên dữ liệu mẫu), kiểm tra origin, rate limit và version. Gửi tin không gọi AI hoặc thực thi thay đổi hạ tầng.
 - Một lần cập nhật atomically tăng version và thêm event `SEND_MESSAGE`, gồm actor, thời điểm, trạng thái trước/sau giống nhau và `senderMessage`. Policy, canonical facts và lịch sử hướng dẫn không đổi.
 - Trang theo dõi đọc `senderMessage` từ lịch sử, tự cập nhật khi tab đang mở/online và giữ tin sau reload. Đây là gửi trong ứng dụng, không có email, push notification hoặc xác nhận đã đọc.
 - Ô soạn chỉ xóa khi server xác nhận thành công; lỗi giữ nội dung. Hai lần gửi cùng version chỉ một lần được lưu; lần còn lại trả conflict và cần tải lại hồ sơ.

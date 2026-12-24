@@ -1,6 +1,6 @@
 // Synthetic integration check. Never prints credentials, response bodies or DB errors.
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { spawn, execFileSync } from "node:child_process";
 import { readdir } from "node:fs/promises";
 import { createServer } from "node:net";
@@ -12,6 +12,10 @@ import { pathToFileURL } from "node:url";
 
 const base = "http://127.0.0.1:3227";
 let child, client, unavailable;
+// Synthetic reviewer that exists only in the disposable database of this run.
+const reviewerId = "smokeit";
+const adminSecret = randomBytes(24).toString("hex");
+const sessionToken = randomBytes(32).toString("hex");
 async function stop() {
   if (child && child.exitCode === null && child.signalCode === null) {
     const exited = once(child, "exit");
@@ -20,10 +24,11 @@ async function stop() {
   }
   child = undefined;
 }
-async function api(path, body) {
+async function api(path, body, signedIn = true) {
   const response = await fetch(base + path, {
     redirect: "error", signal: AbortSignal.timeout(20000),
-    ...(body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}),
+    headers: { ...(body ? { "content-type": "application/json" } : {}), ...(signedIn ? { cookie: `vng_identity=${sessionToken}` } : {}) },
+    ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
   });
   return { status: response.status, body: await response.json() };
 }
@@ -36,7 +41,7 @@ async function start(uri, database, revision, expectUnavailable = false) {
   const env = {};
   for (const [key, value] of Object.entries(process.env))
     if (/^(path|systemroot|windir|temp|tmp|home|userprofile)$/i.test(key)) env[key] = value;
-  Object.assign(env, { NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1", AI_PROVIDER: "mock", OPENAI_API_KEY: "", MONGODB_URI: uri, MONGODB_DB: database, SUPPORT_ACCESS_MODE: "public-demo", APP_REVISION: revision });
+  Object.assign(env, { NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1", AI_PROVIDER: "mock", OPENAI_API_KEY: "", MONGODB_URI: uri, MONGODB_DB: database, SUPPORT_ACCESS_MODE: "public-demo", APP_REVISION: revision, IDENTITY_MONGODB_DB: database, ADMIN_LOGIN_SECRET: adminSecret });
   child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "--hostname", "127.0.0.1", "--port", "3227"], { env, stdio: "ignore", windowsHide: true });
   let launchFailed = false;
   child.on("error", () => { launchFailed = true; });
@@ -47,7 +52,7 @@ async function start(uri, database, revision, expectUnavailable = false) {
       // A static page establishes startup even when Mongo health must fail.
       const page = await fetch(base, { redirect: "error", signal: AbortSignal.timeout(2000) });
       if (page.ok) {
-        const health = await api("/api/support/health");
+        const health = await api("/api/support/health", undefined, false);
         if (expectUnavailable) assert.equal(health.status, 503);
         else {
           assert.equal(health.status, 200);
@@ -73,14 +78,17 @@ async function run() {
   const db = client.db(database);
   assert.equal((await db.listCollections().toArray()).length, 0);
   const mongodbVersion = (await db.admin().serverInfo()).version;
+  await db.collection("identity_employees").insertOne({ id: reviewerId, fullName: "Synthetic Reviewer", department: "engineering", status: "ACTIVE", profileId: "smoke", profileVersion: 1, roles: ["identity-admin"], applicationId: "smoke", createdAt: new Date().toISOString() });
+  await db.collection("identity_sessions").insertOne({ hash: createHash("sha256").update(sessionToken).digest("hex"), employeeId: reviewerId, assurance: "demo", expiresAt: new Date(Date.now() + 60 * 60_000), adminProof: createHmac("sha256", adminSecret).update("vng-admin-session-v1").digest("hex") });
   await start(uri, database, revision);
-  const payload = { rawText: "VPN lỗi; client_secret: SYNTHETIC_RESTART_ONLY", fields: { department: "engineering", employeeId: "EMP-SMOKE-01" }, confirmed: true, idempotencyKey: randomUUID() };
+  const payload = { rawText: "VPN lỗi; client_secret: SYNTHETIC_RESTART_ONLY", fields: { department: "engineering", employeeId: reviewerId }, confirmed: true, idempotencyKey: randomUUID() };
   const before = await api("/api/support/requests", payload);
   assert.equal(before.status, 201);
   const request = before.body.data;
   assert.ok(request.id);
   assert.ok(!JSON.stringify(request).includes("SYNTHETIC_RESTART_ONLY"));
   assert.deepEqual((await db.collection("v3_support_requests").findOne({ _id: request.id })).data, request);
+  assert.equal((await api(`/api/support/requests/${request.id}`, undefined, false)).status, 404);
   await stop();
   await start(uri, database, revision);
   const after = await api(`/api/support/requests/${request.id}`);

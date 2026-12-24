@@ -45,11 +45,20 @@ Preview chưa tạo ticket; kiểm tra TTL, fingerprint và policy trước xác
 
 Sentiment là thông tin quan sát, không tự cấp quyền, đặt ưu tiên, đóng ticket hoặc thay yêu cầu gặp người. Lựa chọn hiểu hướng dẫn không tự xác nhận sự cố thiết bị đã được giải quyết.
 
-Đây là phân tách hiển thị theo màn hình. Bản demo chủ ý giữ reviewer/API demo công khai; không tuyên bố đây là ranh giới bảo mật giữa người gửi và nhân viên.
+## Phạm vi dữ liệu theo quyền
+
+Mọi route Support chọn phạm vi trong [support-access](../src/lib/support-access.ts) trước khi đọc hoặc ghi, chỉ dựa vào phiên identity phía server:
+
+- **Dữ liệu đã lưu:** `identity-admin` có phiên mở bằng `ADMIN_LOGIN_SECRET` (hàng đợi và mọi thao tác reviewer); nhân viên có phiên chỉ gửi hồ sơ và mở hồ sơ của chính ID đó. Hồ sơ không thuộc người gọi trả 404 như mã không tồn tại.
+- **Dữ liệu mẫu:** mọi trường hợp còn lại, gồm phiên khách kể cả khi trình duyệt đang đăng nhập. [demo-sandbox](../src/lib/demo-sandbox.ts) lưu một document cho mỗi trình duyệt trong `v3_demo_sandboxes`; khi đó repository chạy trên bản đồ trong bộ nhớ và không nhận kết nối database, nên không truy vấn được hồ sơ đã lưu. Hàng đợi, nhật ký, số liệu, nhóm và kiểm thử là riêng của trình duyệt; mã UUID đầy đủ của hồ sơ mẫu mở được từ trình duyệt khác.
+
+Request không chọn phạm vi sẽ lỗi `DATA_SCOPE_REQUIRED` thay vì đọc dữ liệu. `/api/support/health` và `/api/support/evaluation` công khai và không trả hồ sơ.
+
+Người gửi và nhân viên xem cùng document; phản hồi cho người gửi ẩn ID tài khoản reviewer.
 
 ## Identity và dữ liệu
 
-Identity dùng Mongo transaction, unique indexes, session và role server. Cấp ID gắn job/profile có phiên bản và scope cụ thể. Đăng nhập ID-only được giữ để demo nhanh; role `identity-admin` do operator gán, không suy từ tên job hoặc level CSV. Sổ quyền/quota DEMO-SANDBOX không tạo entitlement IAM thật.
+Identity dùng Mongo transaction, unique indexes, session và role server. Cấp ID gắn job/profile có phiên bản và scope cụ thể. Đăng nhập nhân viên chỉ bằng ID được giữ để demo nhanh, tài khoản IT cần thêm mã bí mật; role `identity-admin` do operator gán, không suy từ tên job hoặc level CSV. Sổ quyền/quota DEMO-SANDBOX không tạo entitlement IAM thật.
 
 Support và identity có collection riêng, có thể cùng database `vng_main`. Support có memory-demo khi được cấu hình rõ; identity không có memory/CSV fallback. Không sửa hoặc di chuyển dữ liệu Production từ workflow phát triển UI.
 
@@ -62,6 +71,8 @@ Support và identity có collection riêng, có thể cùng database `vng_main`.
 | Policy và safety | [policy](../src/domain/policy.ts), [policy-source](../src/domain/policy-source.ts), [answer safety](../src/domain/answer-safety.ts) |
 | Retrieval, câu trả lời và cache | [conversation-model](../src/lib/conversation-model.ts), [support-knowledge](../src/lib/support-knowledge.ts), [answer-cache](../src/lib/answer-cache.ts) |
 | Hội thoại và review | [conversation](../src/services/conversation.ts), [review](../src/services/review.ts) |
+| Quyền truy cập và dữ liệu mẫu | [support-access](../src/lib/support-access.ts), [data-scope](../src/lib/data-scope.ts), [demo-sandbox](../src/lib/demo-sandbox.ts), [middleware](../src/middleware.ts) |
+| Hạn mức model | [model-budget](../src/lib/model-budget.ts) |
 | Lưu trữ và telemetry | [support-repository](../src/lib/support-repository.ts), [telemetry](../src/lib/support-telemetry.ts) |
 | Identity | [identity service](../src/services/identity.ts), [identity-store](../src/lib/identity-store.ts) |
 | Hiển thị | [support-history](../src/components/support-history.tsx), [review-detail](../src/components/review-detail.tsx) |

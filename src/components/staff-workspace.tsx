@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { FlaskConical, Inbox, ShieldCheck } from "lucide-react";
+import { DataScopeNote } from "./data-scope-note";
 
 type StaffSection = "review" | "audit" | "verify" | "identity";
 
@@ -43,6 +44,7 @@ export function StaffWorkspace({
             </Link>
           ))}
         </nav>
+        {active !== "identity" && <DataScopeNote />}
         <div className="it-demo-note">
           <ShieldCheck size={18} />
           <span>

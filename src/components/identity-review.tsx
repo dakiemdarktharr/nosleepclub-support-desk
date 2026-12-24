@@ -39,7 +39,7 @@ export function IdentityReview() {
   useEffect(() => { void load(1, "pending", 1); }, [load]);
   const visible = rows.filter((row) => filter === "all" || ["PENDING", "ID_CONFLICT"].includes(row.status));
   return <StaffWorkspace active="identity"><main className="identity-review"><div className="identity-review-heading"><div><span className="eyebrow">QUẢN TRỊ DANH TÍNH</span><h1>Cấp ID nhân viên</h1><p>Duyệt nhân sự, profile và phạm vi; mọi quyết định được ghi audit cùng giao dịch.</p></div><Button variant="secondary" disabled={busy} onClick={() => void load(page, filter, auditPage)}>{busy ? "Đang tải…" : "Tải lại danh sách"}</Button></div>
-    <Alert>Đây là bản demo đăng nhập chỉ bằng ID, chưa xác minh danh tính. Người biết ID quản trị có thể mạo danh; chỉ xử lý dữ liệu giả lập.</Alert>
+    <Alert>Đây là bản demo: nhân viên đăng nhập chỉ bằng ID, chưa xác minh danh tính. Chỉ xử lý dữ liệu giả lập.</Alert>
     <Link href="/identity/authority" className="identity-text-link">Sổ quyền và quota DEMO-SANDBOX</Link>
     {notice && <p role="status" className="identity-card">{notice}</p>}
     {error && <Alert tone="error">{error} <Link className="identity-text-link" href="/login">Đăng nhập bằng ID có vai trò quản trị danh tính</Link></Alert>}

@@ -73,7 +73,11 @@ export const decisionSchema = z.object({
   reason: z.string().trim().min(8).max(1000),
   approvedScopes: scopesSchema.optional(), suffix: z.string().regex(/^[1-9][0-9]{0,3}$/).optional(),
 }).strict();
-export const loginSchema = z.object({ employeeId: z.string().trim().transform(normalizeEmployeeId).pipe(z.string().regex(employeeIdPattern)) }).strict();
+export const loginSchema = z.object({
+  employeeId: z.string().trim().transform(normalizeEmployeeId).pipe(z.string().regex(employeeIdPattern)),
+  // Required for accounts with an admin role; ignored for ordinary employees.
+  secret: z.string().max(200).optional(),
+}).strict();
 export function evaluateScope(granted: Scope[], requested: Scope) {
   if (!granted.some((scope) => scopeKey(scope) === scopeKey(requested)))
     return { allowed: false, bucket: "OUT_OF_SCOPE", reason: "Thao tác hoặc đích không nằm trong profile đã duyệt." };

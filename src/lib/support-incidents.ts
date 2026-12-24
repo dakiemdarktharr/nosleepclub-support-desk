@@ -4,11 +4,13 @@ import type { SupportRequest } from "@/domain/contracts";
 import { incidentTopic, incidentMessages, INCIDENT_TTL_MS, type IncidentTopic } from "@/domain/shared-support";
 import { POLICY_VERSION } from "@/domain/policy-source";
 import { supportDatabase, SupportError, listSupportRequests } from "./support-repository";
+import { scopedMap } from "./data-scope";
 
 export type IncidentUpdate = { id: string; at: string; actor: string; state: keyof typeof incidentMessages; message: string };
 type Incident = { _id: string; activeKey?: string; topic: IncidentTopic; site: string; policyVersion: string; createdAt: Date; expiresAt: Date; version: number; closed: boolean; updates: IncidentUpdate[] };
 export type IncidentView = { id: string; topic: IncidentTopic; site: string; version: number; expiresAt: string; expired: boolean; closed: boolean; updates: IncidentUpdate[] };
-const memory = new Map<string, Incident>();
+const processMemory = new Map<string, Incident>();
+const memory = () => scopedMap<Incident>("incidents", () => processMemory);
 const siteSchema = z.string().trim().min(2).max(40).regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]+$/).transform(s => s.toUpperCase());
 let indexes: { key: string; ready: Promise<unknown> } | undefined;
 async function collection() {
@@ -45,7 +47,7 @@ export async function joinIncident(request: Pick<SupportRequest, "input" | "cano
     if (existing) return existing._id;
     await c.updateOne({ activeKey: key, expiresAt: { $lte: now } }, { $unset: { activeKey: "" } });
   } else {
-    for (const r of memory.values()) if (r.activeKey === key) {
+    for (const r of memory().values()) if (r.activeKey === key) {
       if (r.expiresAt > now) return r._id;
       delete r.activeKey;
     }
@@ -60,19 +62,19 @@ export async function joinIncident(request: Pick<SupportRequest, "input" | "cano
       if (!winner) throw new SupportError("INCIDENT_RETRY", "Nhóm sự cố vừa thay đổi; thử lại cùng mã gửi.", 409);
       return winner._id;
     }
-  } else memory.set(row._id, row);
+  } else memory().set(row._id, row);
   return row._id;
 }
 const view = (r: Incident): IncidentView => ({ id: r._id, topic: r.topic, site: r.site, version: r.version,
   expiresAt: r.expiresAt.toISOString(), expired: +r.expiresAt <= Date.now(), closed: r.closed, updates: r.updates });
 export async function incidentView(id: string): Promise<IncidentView | undefined> {
-  const c = await collection(), row = c ? await c.findOne({ _id: id }) : memory.get(id);
+  const c = await collection(), row = c ? await c.findOne({ _id: id }) : memory().get(id);
   return row ? view(row) : undefined;
 }
 export async function incidentQueue() {
   const c = await collection();
   const rows = c ? await c.find({ closed: false, expiresAt: { $gt: new Date() } }).sort({ createdAt: -1 }).limit(50).toArray() :
-    [...memory.values()].filter(r => !r.closed && +r.expiresAt > Date.now()).sort((a,b) => +b.createdAt - +a.createdAt).slice(0,50);
+    [...memory().values()].filter(r => !r.closed && +r.expiresAt > Date.now()).sort((a,b) => +b.createdAt - +a.createdAt).slice(0,50);
   const db = supportDatabase();
   type Count = { _id: string; count: number; representativeId: string };
   const counts = db ? await db.collection("v3_support_requests").aggregate<Count>([
@@ -91,7 +93,7 @@ export async function incidentQueue() {
 const publishSchema = z.object({ version: z.number().int().nonnegative(), state: z.enum(["INVESTIGATING", "MONITORING", "RESOLVED"]), updateId: z.string().uuid() }).strict();
 export async function publishIncident(id: string, input: unknown, actor: string): Promise<IncidentView> {
   const body = publishSchema.parse(input), c = await collection();
-  const row = c ? await c.findOne({ _id: id }) : memory.get(id);
+  const row = c ? await c.findOne({ _id: id }) : memory().get(id);
   if (!row) throw new SupportError("NOT_FOUND", "Không tìm thấy nhóm sự cố.", 404);
   const prior = row.updates.find(u => u.id === body.updateId);
   if (prior) {
@@ -108,10 +110,10 @@ export async function publishIncident(id: string, input: unknown, actor: string)
     const result = await c.replaceOne({ _id: id, version: body.version }, next);
     if (!result.matchedCount) throw new SupportError("VERSION_CONFLICT", "Cập nhật khác vừa được lưu. Tải lại.", 409);
   } else {
-    if (memory.get(id)?.version !== body.version) throw new SupportError("VERSION_CONFLICT", "Nhóm vừa thay đổi.", 409);
-    memory.set(id, next);
+    if (memory().get(id)?.version !== body.version) throw new SupportError("VERSION_CONFLICT", "Nhóm vừa thay đổi.", 409);
+    memory().set(id, next);
   }
   // Update+audit are one atomic group record; no partially completed fan-out writes.
   return view(next);
 }
-export function resetIncidentsForTest() { if (process.env.NODE_ENV !== "test") throw Error("TEST_ONLY"); memory.clear(); }
+export function resetIncidentsForTest() { if (process.env.NODE_ENV !== "test") throw Error("TEST_ONLY"); memory().clear(); }

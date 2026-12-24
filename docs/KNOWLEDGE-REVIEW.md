@@ -2,7 +2,7 @@
 
 ## Vì sao không import web hoặc tài liệu nội bộ thẳng vào Mongo
 
-Demo có reviewer công khai, chưa có phân quyền đọc tài liệu. Chỉ sử dụng kiến thức được phép công khai. Bài viết VNG công khai không chứng minh quyền lợi/quota của một nhân viên. Không tạo chính sách giả để lấp khoảng trống; không gọi đó là chính sách thật. Chưa có tài liệu nội bộ được xác minh trong gói này.
+Demo cho mọi người thử trên dữ liệu mẫu, chưa có phân quyền đọc tài liệu. Chỉ sử dụng kiến thức được phép công khai. Bài viết VNG công khai không chứng minh quyền lợi/quota của một nhân viên. Không tạo chính sách giả để lấp khoảng trống; không gọi đó là chính sách thật. Chưa có tài liệu nội bộ được xác minh trong gói này.
 
 ## Quy trình thêm/sửa bài
 

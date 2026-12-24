@@ -16,6 +16,9 @@ import { ObjectId, type Db } from "mongodb";
 import * as identityAuth from "@/lib/identity-auth";
 import { requireEmployeeIdentity } from "@/lib/support-http";
 import { GET } from "@/app/api/support/requests/[id]/route";
+import { withDataScope, type DataScope } from "@/lib/data-scope";
+const live: DataScope = { demo: null, caller: { tier: "reviewer", client: "test" } };
+vi.mock("@/lib/support-access", () => import("./helpers/reviewer-access"));
 const create = (rawText: string, incidentSite?: string) => submitSupport({
   requesterMode: "guest", rawText, confirmed: true, idempotencyKey: crypto.randomUUID(),
   fields: incidentSite ? { incidentSite } : {},
@@ -275,7 +278,7 @@ it("rejects arbitrary shared prose and production memory fallback", async () => 
   const row = await create("Sập mạng", "DEMO-HQ");
   await expect(publishIncident(row.incidentId!, { version: 0, state: "MONITORING", updateId: crypto.randomUUID(), message: "Mật khẩu: fake" }, "demo")).rejects.toThrow();
   vi.stubEnv("NODE_ENV", "production"); vi.stubEnv("VERCEL", "1");
-  await expect(incidentQueue()).rejects.toMatchObject({ code: "STORAGE_UNAVAILABLE" });
+  await expect(withDataScope(live, () => incidentQueue())).rejects.toMatchObject({ code: "STORAGE_UNAVAILABLE" });
 });
 it("loads group counts and representatives in one Mongo aggregation rather than queries per group", async () => {
   const id = crypto.randomUUID();

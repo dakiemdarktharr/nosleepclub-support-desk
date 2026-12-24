@@ -6,6 +6,7 @@ import type { ModelCall } from "@/lib/support-model";
 import { labelForField } from "@/domain/catalog";
 import { clarificationPlan } from "@/domain/questions";
 import { POST } from "@/app/api/review/[id]/information/route";
+vi.mock("@/lib/support-access", () => import("./helpers/reviewer-access"));
 
 beforeEach(() => { vi.stubEnv("AI_PROVIDER", "mock"); vi.stubEnv("MONGODB_URI", ""); resetSupportTestStore(); });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });

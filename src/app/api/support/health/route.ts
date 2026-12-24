@@ -1,10 +1,10 @@
 import { supportApi } from "@/lib/support-http";
-import { supportDatabase, supportStorageMode } from "@/lib/support-repository";
+import { liveSupportDatabase, supportStorageMode } from "@/lib/support-repository";
 import { POLICY_VERSION } from "@/domain/policy-source";
 export const dynamic = "force-dynamic";
 export function GET() {
   return supportApi(async () => {
-    const db = supportDatabase();
+    const db = liveSupportDatabase();
     if (db) await db.command({ ping: 1 });
     return {
       status: "ok",

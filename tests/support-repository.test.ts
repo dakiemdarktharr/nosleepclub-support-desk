@@ -5,6 +5,8 @@ import { getSupportRequest, insertSupportRequest, listSupportRequests, resetSupp
 import { submitSupport } from "@/services/support";
 import { supportApi } from "@/lib/support-http";
 import { GET as health } from "@/app/api/support/health/route";
+import { withDataScope } from "@/lib/data-scope";
+vi.mock("@/lib/support-access", () => import("./helpers/reviewer-access"));
 
 type Row = { _id: string; data: SupportRequest };
 const mongo = vi.hoisted(() => ({
@@ -118,11 +120,12 @@ it("requires explicit memory-demo opt-in without a production Mongo URI", async 
   vi.stubEnv("MONGODB_URI", "");
   vi.stubEnv("NODE_ENV", "production");
   vi.stubEnv("SUPPORT_STORAGE", "");
-  await expect(getSupportRequest("absent")).rejects.toMatchObject({ code: "STORAGE_UNAVAILABLE", status: 503 });
+  const read = () => withDataScope({ demo: null, caller: { tier: "reviewer", client: "test" } }, () => getSupportRequest("absent"));
+  await expect(read()).rejects.toMatchObject({ code: "STORAGE_UNAVAILABLE", status: 503 });
   vi.stubEnv("SUPPORT_STORAGE", "memory-demo");
-  expect(await getSupportRequest("absent")).toBeNull();
+  expect(await read()).toBeNull();
   vi.stubEnv("VERCEL", "1");
-  await expect(getSupportRequest("absent")).rejects.toMatchObject({ code: "STORAGE_UNAVAILABLE", status: 503 });
+  await expect(read()).rejects.toMatchObject({ code: "STORAGE_UNAVAILABLE", status: 503 });
 });
 it.each(["insert", "replace"])("returns sanitized 503 on Mongo %s failure and never writes a memory fallback", async (operation) => {
   vi.stubEnv("MONGODB_URI", "mongodb://synthetic.invalid");

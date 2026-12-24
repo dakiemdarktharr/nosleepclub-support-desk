@@ -5,6 +5,7 @@ import { resetSupportTestStore, getSupportRequest } from "@/lib/support-reposito
 import { GET as detail } from "@/app/api/support/requests/[id]/route";
 import { createVerifyRun } from "@/services/verification";
 import { POLICY_VERSION } from "@/domain/policy-source";
+vi.mock("@/lib/support-access", () => import("./helpers/reviewer-access"));
 
 beforeEach(() => {
   vi.stubEnv("MONGODB_URI", "");

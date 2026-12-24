@@ -6,6 +6,7 @@ import { continueConversation } from "@/services/conversation";
 import { identityCookie } from "@/lib/identity-auth";
 import { GET as employees } from "@/app/api/employees/route";
 import { supportInputSchema } from "@/domain/input";
+vi.mock("@/lib/support-access", () => import("./helpers/reviewer-access"));
 
 beforeEach(() => {
   vi.stubEnv("AI_PROVIDER", "mock"); vi.stubEnv("AI_TEST_MAX_ATTEMPTS", "0");

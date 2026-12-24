@@ -7,6 +7,7 @@ import { POST } from "@/app/api/support/requests/route";
 import { verifyApproval } from "@/services/approvals";
 import extended from "../mlai26_new/data/ground-truth/extended_ticket_cases.json";
 import crossFunction from "../mlai26_new/data/ground-truth/enterprise_cross_function_cases.json";
+vi.mock("@/lib/support-access", () => import("./helpers/reviewer-access"));
 
 // Independent synthetic regressions, not original competition Ground Truth.
 beforeEach(() => {

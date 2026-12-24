@@ -4,8 +4,9 @@ import { successResponse } from "@/lib/api-response";
 import { identityRateLimit, identitySessionCookie, logoutIdentity, requireIdentitySession, startIdentityLogin } from "@/lib/identity-auth";
 import { identityStore, identityTransaction } from "@/lib/identity-store";
 import { supportApi, supportBody } from "@/lib/support-http";
+import { clientKey } from "@/lib/client-key";
 import { SupportError } from "@/lib/support-repository";
-import { decideIdentityApplication, identityAudit, listIdentityProfiles, submitIdentityApplication, trackIdentityApplication } from "@/services/identity";
+import { decideIdentityApplication, identityAudit, identityHash, listIdentityProfiles, submitIdentityApplication, trackIdentityApplication } from "@/services/identity";
 import { mongoDemoAuthority, requestDemoGrant, decideDemoGrant, updateDemoUsage, checkDemoAuthority } from "@/services/demo-authority";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +18,8 @@ export async function GET(request: Request, context: Context) {
       const { employee } = await requireIdentitySession(request);
       return mongoDemoAuthority.read(employee);
     }
-    if (path.join("/") === "profiles") return listIdentityProfiles();
+    // Public for the new-employee form; who created a profile is not part of it.
+    if (path.join("/") === "profiles") return (await listIdentityProfiles()).map((profile) => ({ ...profile, createdBy: "" }));
     if (path.join("/") === "session") {
       const { employee, assurance } = await requireIdentitySession(request);
       return { id: employee.id, name: employee.fullName, department: employee.department, assurance, canReviewIds: employee.roles.includes("identity-admin") };
@@ -52,8 +54,7 @@ export async function POST(request: Request, context: Context) {
     }
     if (route === "verify") throw new SupportError("OTP_REMOVED", "OTP đã được bỏ khỏi bản demo. Đăng nhập lại bằng ID.", 410);
     if (route === "login") {
-      await identityRateLimit("authentication", 100);
-      const result = await startIdentityLogin(body);
+      const result = await startIdentityLogin(body, clientKey(request));
       if ("token" in result && result.token) {
         const response = successResponse({ assurance: result.assurance, canReviewIds: result.canReviewIds });
         response.headers.set("set-cookie", identitySessionCookie(result.token));
@@ -69,6 +70,8 @@ export async function POST(request: Request, context: Context) {
     }
     if (route === "applications") {
       const input = applicationInputSchema.parse(body);
+      // Per caller first, so one visitor cannot use up the shared allowance.
+      await identityRateLimit(`applications-client:${identityHash(clientKey(request))}`, 5);
       await identityRateLimit("applications", 30);
       return successResponse(await submitIdentityApplication(input), { status: 201 });
     }

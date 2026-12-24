@@ -372,6 +372,7 @@ xác nhận thẩm quyền policy owner của VNG.
 - Break-glass chỉ dùng cho incident nghiêm trọng: approver khẩn cấp đã xác
   minh, scope hẹp, TTL ngắn, incident ID, audit/cảnh báo và hậu kiểm.
 - Production không áp dụng bộ đếm số lần gọi model theo ngày ở cấp ứng dụng; quyết định câu 48 cũng bỏ bộ đếm riêng cho Luna. Provider quota/rate limit, timeout, token cap và giới hạn nguồn lực vẫn có hiệu lực. Bộ test giữ `AI_TEST_MAX_ATTEMPTS` riêng để chặn provider traffic ngoài ý muốn.
+- Cập nhật 24/12/2026 (vá bảo mật): vì API intake công khai cho phép gọi model không cần tài khoản, ứng dụng áp dụng lại hạn mức ngày (xem RUNBOOK); điều này thay cho gạch đầu dòng trên.
 
 ### Điều kiện benchmark và giới hạn triển khai
 

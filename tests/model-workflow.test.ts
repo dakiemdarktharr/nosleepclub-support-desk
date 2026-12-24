@@ -14,6 +14,8 @@ import type { SupportInput } from "@/domain/contracts";
 import { guidanceTemplate } from "@/domain/guidance";
 import { evaluatePolicy } from "@/domain/policy";
 import { POST } from "@/app/api/support/requests/route";
+import { withDataScope } from "@/lib/data-scope";
+vi.mock("@/lib/support-access", () => import("./helpers/reviewer-access"));
 
 beforeEach(() => {
   vi.stubEnv("AI_PROVIDER", "mock");
@@ -169,13 +171,14 @@ it("test-only zero budget rejects concurrent reservations without consuming allo
   expect(await reserveModelAttempt(now)).toBe(false);
 });
 
-it("does not apply the legacy daily limit in production", async () => {
+it("applies the daily model cap in production instead of the legacy test limit", async () => {
   vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("SUPPORT_STORAGE", "memory-demo");
   vi.stubEnv("AI_MAX_ATTEMPTS", "0");
-  const allowed = await Promise.all(
-    Array.from({ length: 100 }, () => reserveModelAttempt()),
-  );
-  expect(allowed).toEqual(Array(100).fill(true));
+  vi.stubEnv("AI_REVIEWER_DAILY_LIMIT", "60");
+  const allowed = await withDataScope({ demo: null, caller: { tier: "reviewer", client: "test" } }, () =>
+    Promise.all(Array.from({ length: 100 }, () => reserveModelAttempt())));
+  expect(allowed.filter(Boolean)).toHaveLength(60);
 });
 it("known reset ambiguity asks the deterministic question even when OpenAI is enabled", async () => {
   vi.stubEnv("AI_PROVIDER", "openai");
