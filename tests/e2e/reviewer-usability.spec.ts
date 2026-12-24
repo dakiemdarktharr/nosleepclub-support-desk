@@ -1,7 +1,7 @@
 import { test, expect } from "./fixtures";
-import { employeeIdentity } from "./intake-helpers";
+import { employeeIdentity, openFilters } from "./intake-helpers";
 
-test("audit events scroll inside their panel without scrolling the page", async ({ page }) => {
+test("audit events scroll inside their panel without scrolling the page", async ({ page }, info) => {
   const events = Array.from({ length: 40 }, (_, index) => ({
     id: `event-${index}`,
     requestId: `request-${index}`,
@@ -35,6 +35,12 @@ test("audit events scroll inside their panel without scrolling the page", async 
 
   await page.goto("/audit");
   const panel = page.getByRole("region", { name: "Danh sách sự kiện xử lý" });
+  if (info.project.name === "mobile") {
+    // Phones scroll the page itself: a scrolling box inside a small screen traps the finger.
+    await expect(panel).toBeVisible();
+    expect(await panel.evaluate((element) => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
+    return;
+  }
   await expect(panel).toHaveCSS("overflow-y", "auto");
   await expect(panel).toHaveCSS("overscroll-behavior-y", "contain");
   await expect.poll(() => panel.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
@@ -45,7 +51,7 @@ test("audit events scroll inside their panel without scrolling the page", async 
   await expect(page.evaluate(() => window.scrollY)).resolves.toBe(pageScrollBefore);
 });
 
-test("review requests scroll inside their panel without scrolling the page", async ({ page }) => {
+test("review requests scroll inside their panel without scrolling the page", async ({ page }, info) => {
   const requests = Array.from({ length: 40 }, (_, index) => ({
     id: `request-${index}`,
     version: 1,
@@ -70,6 +76,12 @@ test("review requests scroll inside their panel without scrolling the page", asy
 
   await page.goto("/review");
   const panel = page.getByRole("region", { name: "Danh sách yêu cầu phù hợp" });
+  if (info.project.name === "mobile") {
+    // Phones scroll the page itself: a scrolling box inside a small screen traps the finger.
+    await expect(panel).toBeVisible();
+    expect(await panel.evaluate((element) => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
+    return;
+  }
   await expect(panel).toHaveCSS("overflow-y", "auto");
   await expect(panel).toHaveCSS("overscroll-behavior-y", "contain");
   await expect.poll(() => panel.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
@@ -115,6 +127,7 @@ test("employee filter suggests matching codes and supports keyboard selection", 
   });
 
   await page.goto("/review");
+  await openFilters(page);
   const employeeFilter = page.getByLabel("Mã nhân viên", { exact: true });
   await employeeFilter.fill("dt");
   const suggestions = page.getByRole("listbox", { name: "Mã nhân viên gợi ý" });
@@ -140,6 +153,7 @@ test("quick queues, displayed ID search, return and reset work together", async 
   await page.goto("/review");
   await expect(page.getByRole("link", { name: "Lịch sử xử lý", exact: true })).toHaveCount(1);
   await page.getByRole("button", { name: "Ngoài quy định", exact: true }).click();
+  await openFilters(page);
   await expect(page.getByLabel("Hàng đợi chuyển tiếp")).toHaveValue("OUT_OF_POLICY");
   await page.getByLabel("Mã nhân viên", { exact: true }).fill("EMP-E2E-001");
   await page.getByLabel("Tìm nội dung hoặc mã yêu cầu", { exact: true }).fill(code);
@@ -149,6 +163,7 @@ test("quick queues, displayed ID search, return and reset work together", async 
   await page.screenshot({ path: `test-results/vng-queue-${info.project.name}.png`, fullPage: true });
   await link.click();
   await page.getByRole("link", { name: "← Danh sách yêu cầu" }).click();
+  await openFilters(page);
   await expect(page.getByLabel("Tìm nội dung hoặc mã yêu cầu", { exact: true })).toHaveValue(code);
   await expect(page.getByLabel("Mã nhân viên", { exact: true })).toHaveValue("EMP-E2E-001");
   await expect(page.getByLabel("Hàng đợi chuyển tiếp")).toHaveValue("OUT_OF_POLICY");
@@ -182,6 +197,7 @@ test("failed filter refresh removes stale results and can recover without sessio
   await page.goto("/review");
   await expect(page.locator(".review-list li").first()).toBeVisible();
   await page.route("**/api/support/requests?*", (route) => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: "SERVER_ERROR", message: "Synthetic temporary failure" } }) }));
+  await openFilters(page);
   await page.getByLabel("Hàng đợi chuyển tiếp").selectOption("AUTHORITY_REQUIRED");
   await expect(page.getByRole("main").getByRole("alert")).toContainText("Synthetic temporary failure");
   await expect(page.locator(".review-list li")).toHaveCount(0);

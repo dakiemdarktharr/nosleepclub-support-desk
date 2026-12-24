@@ -17,7 +17,9 @@ test("reviewer chooses a friendly draft, confirms it, and sender receives it thr
     const option = page.locator(".review-draft-option").nth(index);
     const fullText = await option.locator("span").innerText();
     await option.click();
-    await expect(page.getByLabel("Tin nhắn cho người gửi")).toHaveValue(fullText);
+    // The preview shows the same words on one flow; the message keeps its line breaks.
+    const inserted = await page.getByLabel("Tin nhắn cho người gửi").inputValue();
+    expect(inserted.replace(/\s+/g, " ").trim()).toBe(fullText.replace(/\s+/g, " ").trim());
     expect(fullText).toContain("Nếu vẫn chưa được");
   }
   await page.getByRole("button", { name: "Hỏi thêm thông tin", exact: true }).click();

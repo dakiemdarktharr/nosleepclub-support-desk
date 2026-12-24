@@ -1,14 +1,11 @@
 import { expect, freshTest as test } from "./fixtures";
-import { employeeIdentity, fillEmployeeIdentity } from "./intake-helpers";
+import { employeeIdentity, fillEmployeeIdentity, openFromMenu } from "./intake-helpers";
 
 test("judge can enter from home, run De A, inspect audit and try a new input with keyboard", async ({ page }) => {
   await page.goto("/");
-  const staff = page.getByRole("link", { name: "Dành cho Admin", exact: true });
-  await staff.focus();
-  await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "Đã hiểu", exact: true }).click();
+  await openFromMenu(page, "Bàn hỗ trợ");
   await expect(page.getByText("Reviewer demo công khai", { exact: false })).toHaveCount(0);
-  await page.getByRole("button", { name: "Bỏ qua hướng dẫn" }).click();
+  await expect(page.getByRole("region", { name: "Hướng dẫn thao tác" })).toHaveCount(0);
   const verify = page.getByRole("link", { name: "Kiểm thử", exact: true });
   await verify.focus();
   await page.keyboard.press("Enter");

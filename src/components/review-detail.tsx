@@ -432,7 +432,7 @@ export function ReviewDetail({
                     {canonical.evidence.map((item, index) => (
                       <blockquote key={index}>
                         <strong>{t(labelForField(item.field))}</strong>
-                        <p>{t(item.quote)}</p>
+                        <p>{t.exact(item.quote)}</p>
                       </blockquote>
                     ))}
                   </div>

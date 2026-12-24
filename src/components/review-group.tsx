@@ -83,7 +83,7 @@ export function ReviewGroup({ id }: { id: string }) {
                   <time className="text-sm text-muted" dateTime={member.createdAt}>{new Date(member.createdAt).toLocaleString(t.locale)}</time>
                 </div>
                 {member.employeeId && <p className="text-sm">{t("Mã nhân viên: ")}{member.employeeId}</p>}
-                <p className="whitespace-pre-wrap break-words">{t(member.text)}</p>
+                <p className="whitespace-pre-wrap break-words">{t.exact(member.text)}</p>
               </li>)}
             </ul>
           </section>

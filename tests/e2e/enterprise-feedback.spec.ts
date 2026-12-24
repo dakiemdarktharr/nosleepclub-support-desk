@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { employeeIdentity, fillEmployeeIdentity } from "./intake-helpers";
+import { employeeIdentity, fillEmployeeIdentity, openFilters } from "./intake-helpers";
 
 test("affect-only feedback keeps the ticket open until an explicit outcome", async ({ page, request }) => {
   const response = await request.post("/api/support/requests", { data: {
@@ -50,6 +50,7 @@ test("reviewer can select separate policy and authority queues", async ({ page }
   const security = await create("Open port 3389 public");
   const authority = await create("Cấp quyền admin production");
   await page.goto("/review");
+  await openFilters(page);
   const queue = page.getByLabel("Hàng đợi chuyển tiếp");
   await queue.selectOption("OUT_OF_POLICY");
   await expect(page.locator(`.review-list a[href='/review?requestId=${security}']`)).toContainText("Nơi tiếp nhận: Ban IT");
@@ -58,19 +59,10 @@ test("reviewer can select separate policy and authority queues", async ({ page }
   await expect(page.locator(`.review-list a[href='/review?requestId=${authority}']`)).toContainText("Cần thẩm quyền");
   await expect(page.locator(`.review-list a[href='/review?requestId=${security}']`)).toHaveCount(0);
 });
-test("mascot corners reveal the page background", async ({ page }, info) => {
+test("the 3D stage lets the page show through and never blocks clicks", async ({ page }) => {
   await page.goto("/");
-  const mascot = page.locator(".welcome-art img");
-  await expect(mascot).toBeVisible();
-  await expect.poll(() => mascot.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-  const alpha = await mascot.evaluate((element) => {
-    const img = element as HTMLImageElement;
-    const canvas = document.createElement("canvas");
-    canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
-    const ctx = canvas.getContext("2d")!;
-    ctx.drawImage(img, 0, 0);
-    return [[0, 0], [canvas.width - 1, 0], [0, canvas.height - 1], [canvas.width - 1, canvas.height - 1]].map(([x, y]) => ctx.getImageData(x, y, 1, 1).data[3]);
-  });
-  expect(alpha).toEqual([0, 0, 0, 0]);
-  await page.screenshot({ path: `artifacts/enterprise-mascot-${info.project.name}.png`, fullPage: true });
+  const stage = page.locator(".exchange-canvas");
+  await expect(stage).toBeAttached();
+  await expect(stage).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(stage).toHaveCSS("pointer-events", "none");
 });

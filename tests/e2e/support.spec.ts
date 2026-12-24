@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
-import { employeeIdentity, fillEmployeeIdentity } from "./intake-helpers";
+import { employeeIdentity, fillEmployeeIdentity, openFromMenu, openFilters } from "./intake-helpers";
 
 test.beforeEach(async ({ request }) => {
   const response = await request.get("/api/support/health");
@@ -21,16 +21,13 @@ test("role entry opens login, public demo and staff workspace", async ({
   page,
 }, info) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Tôi cần hỗ trợ", exact: true }).click();
-  await page.getByText("Hướng dẫn & tùy chọn", { exact: true }).click();
-  await page.getByRole("link", { name: "Trải nghiệm demo", exact: true }).click();
+  await openFromMenu(page, "Đăng nhập");
+  await page.getByRole("link", { name: "Đăng nhập không cần tài khoản", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Tôi cần hỗ trợ" }),
   ).toBeVisible();
   await page.goto("/");
-  await page
-    .getByRole("link", { name: "Dành cho Admin", exact: true })
-    .click();
+  await openFromMenu(page, "Bàn hỗ trợ");
   await expect(
     page.getByRole("heading", { name: "Tiếp nhận hỗ trợ" }),
   ).toBeVisible();
@@ -79,7 +76,7 @@ test("medium assistance passes to admin with history intact", async ({
   page,
 }, info) => {
   await submit(page, "VPN không kết nối");
-  await expect(page.getByRole("article", { name: "Câu trả lời của trợ lý" })).toContainText("VNG Support");
+  await expect(page.getByRole("article", { name: "Câu trả lời của trợ lý" })).toContainText("Navi");
   const detailUrl = `/api/support${new URL(page.url()).pathname}`;
   const before = (await (await page.request.get(detailUrl)).json()).data;
   {
@@ -128,9 +125,9 @@ test("structured guidance matches freeform; intake conflicts escalate", async ({
     .getByLabel("Nhu cầu cụ thể", { exact: true })
     .selectOption("DEVICE_RESTART_GUIDANCE");
   await page.getByRole("button", { name: "Gửi", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Có thể hỗ trợ an toàn" }),
-  ).toBeVisible();
+  // A safe answer shows the steps at once, without an approval heading.
+  await expect(page.getByRole("article", { name: "Câu trả lời của trợ lý" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cần người phụ trách xem xét" })).toHaveCount(0);
   await page.getByRole("button", { name: "Quay lại sửa" }).click();
   await page
     .getByLabel("Mô tả yêu cầu", { exact: true })
@@ -156,9 +153,9 @@ test("changing the service group clears the old request kind", async ({ page }) 
   await page.getByLabel("Nhu cầu cụ thể", { exact: true }).selectOption("VPN_NOT_CONNECTING");
   await page.getByLabel("Mô tả yêu cầu", { exact: true }).fill("VPN không kết nối");
   await page.getByRole("button", { name: "Gửi", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: "Có thể hỗ trợ an toàn" }),
-  ).toBeVisible();
+  // A safe answer shows the steps at once, without an approval heading.
+  await expect(page.getByRole("article", { name: "Câu trả lời của trợ lý" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cần người phụ trách xem xét" })).toHaveCount(0);
 });
 test("reviewer rejection requires a reason and records audit", async ({
   page,
@@ -204,6 +201,7 @@ test("reviewer rejection requires a reason and records audit", async ({
   await expect(
     page.getByRole("link", { name: text, exact: false }),
   ).toHaveCount(0);
+  await openFilters(page);
   await page.getByLabel("Hiển thị", { exact: true }).selectOption("all");
   await expect(
     page.getByRole("link", { name: text, exact: false }),
@@ -213,9 +211,9 @@ test("reviewer rejection requires a reason and records audit", async ({
     .getByLabel("Nội dung hoặc mã yêu cầu", { exact: true })
     .fill(data.id);
   await page.getByRole("button", { name: "Lọc / tải lại" }).click();
-  await expect(
-    page.getByText("REJECT · public-demo-reviewer", { exact: true }),
-  ).toBeVisible();
+  const rejection = page.locator(".support-timeline > li").filter({ hasText: "REJECT · public-demo-reviewer" });
+  await rejection.locator("summary").click();
+  await expect(rejection.getByText("REJECT · public-demo-reviewer", { exact: false })).toBeVisible();
 });
 test("Verify preserves original labels, reports unverified access and accepts new judge input", async ({
   page,

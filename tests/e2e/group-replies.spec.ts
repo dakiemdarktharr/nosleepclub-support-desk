@@ -1,4 +1,5 @@
 import { test, expect } from "./fixtures";
+import { openFilters } from "./intake-helpers";
 import dataset from "../../data/cache-system.json";
 import type { SupportRequest } from "../../src/domain/contracts";
 
@@ -18,6 +19,7 @@ test("admin opens seven grouped requests and sends a reply to every tracker, wit
   for (const text of dataset.groups[3].requests) rows.push(await create(text));
   await page.goto("/review");
   // Verify fixtures are also visible now; this scenario addresses real submissions.
+  await openFilters(page);
   await page.getByLabel("Nguồn yêu cầu").selectOption("support");
   const row = page.locator(".it-request-row").filter({ hasText: "7 yêu cầu về máy in offline" });
   await expect(row).toHaveCount(1);

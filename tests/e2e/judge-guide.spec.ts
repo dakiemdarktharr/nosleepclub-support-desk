@@ -1,11 +1,10 @@
 import { expect, freshTest as test, type Page } from "./fixtures";
-import { employeeIdentity, fillEmployeeIdentity } from "./intake-helpers";
+import { employeeIdentity, fillEmployeeIdentity, startTour, openFromMenu, openFilters } from "./intake-helpers";
 
 for (const viewport of [{ width: 1280, height: 600 }, { width: 844, height: 390 }, { width: 390, height: 844 }]) {
   test(`tour leaves header navigation reachable at ${viewport.width}x${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/send-help");
-    await page.getByRole("button", { name: "Đã hiểu", exact: true }).click();
+    await startTour(page);
     const tip = page.getByRole("region", { name: "Hướng dẫn thao tác" });
     await expect(tip).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
@@ -18,7 +17,7 @@ for (const viewport of [{ width: 1280, height: 600 }, { width: 844, height: 390 
     }).toBe(true);
     // A real click must work with the tour open, without force or dismissing it.
     await home.click({ timeout: 5000 });
-    await expect(page.getByRole("main", { name: "Chọn vai trò" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Hỏi Navi", exact: true })).toBeVisible();
     await expect(tip).not.toBeVisible();
   });
 }
@@ -28,14 +27,10 @@ async function departmentGuideGeometry(page: Page) {
     const department = document.querySelector('select[aria-label="Phòng ban"]');
     const employeeId = document.querySelector('input[aria-label="Mã nhân viên"]');
     const ring = document.querySelector(".guide-target-ring");
-    const arrow = document.querySelector<SVGPathElement>(".guide-arrow > path");
-    const matrix = arrow?.getScreenCTM();
-    if (!department || !employeeId || !ring || !arrow || !matrix) return null;
+    if (!department || !employeeId || !ring) return null;
     const field = department.getBoundingClientRect();
     const id = employeeId.getBoundingClientRect();
     const highlight = ring.getBoundingClientRect();
-    const end = arrow.getPointAtLength(arrow.getTotalLength());
-    const point = new DOMPoint(end.x, end.y).matrixTransform(matrix);
     return {
       ringTracksDepartment:
         Math.abs(highlight.left - (field.left - 4)) < 2 &&
@@ -45,20 +40,13 @@ async function departmentGuideGeometry(page: Page) {
       ringOverlapsId:
         highlight.left < id.right && highlight.right > id.left &&
         highlight.top < id.bottom && highlight.bottom > id.top,
-      arrowPointsToDepartment:
-        point.x >= field.left - 2 && point.x <= field.right + 2 &&
-        point.y >= field.top - 2 && point.y <= field.bottom + 2,
-      arrowPointsToId:
-        point.x >= id.left && point.x <= id.right &&
-        point.y >= id.top && point.y <= id.bottom,
     };
   });
 }
 
 for (const mode of ["Mô tả vấn đề", "Chọn theo danh mục"]) {
-  test(`${mode}: department arrow excludes employee ID and follows resizing`, async ({ page }, info) => {
-    await page.goto("/send-help");
-    await page.getByRole("button", { name: "Đã hiểu", exact: true }).click();
+  test(`${mode}: department highlight excludes employee ID and follows resizing`, async ({ page }, info) => {
+    await startTour(page);
     await page.getByRole("button", { name: mode, exact: true }).click();
     const tip = page.getByRole("region", { name: "Hướng dẫn thao tác" });
     const department = page.getByLabel("Phòng ban", { exact: true });
@@ -71,8 +59,6 @@ for (const mode of ["Mô tả vấn đề", "Chọn theo danh mục"]) {
       await expect.poll(() => departmentGuideGeometry(page)).toEqual({
         ringTracksDepartment: true,
         ringOverlapsId: false,
-        arrowPointsToDepartment: true,
-        arrowPointsToId: false,
       });
     }
     await page.setViewportSize(originalViewport);
@@ -92,8 +78,7 @@ for (const mode of ["Mô tả vấn đề", "Chọn theo danh mục"]) {
 }
 
 test("structured sender tour points to the fields before the description", async ({ page }) => {
-  await page.goto("/send-help");
-  await page.getByRole("button", { name: "Đã hiểu", exact: true }).click();
+  await startTour(page);
   const tip = page.getByRole("region", { name: "Hướng dẫn thao tác" });
   await page.getByRole("button", { name: "Chọn theo danh mục", exact: true }).click();
   await expect(tip).toContainText("Chọn phòng ban");
@@ -109,40 +94,23 @@ test("structured sender tour points to the fields before the description", async
   await expect(tip).toContainText("5. Gửi để xem phản hồi");
 });
 
-test("explicit demo guide opens a bounded scrollable introduction without blocking default login", async ({ page }, info) => {
-  await page.goto("/login");
-  await page.getByText("Hướng dẫn & tùy chọn", { exact: true }).click();
-  await page.getByRole("button", { name: "Hướng dẫn demo", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Bắt đầu cùng VNG Support" });
-  await expect(dialog).toBeVisible();
-  await expect(dialog).toHaveCSS("border-top-color", "rgb(240, 90, 34)");
-  await expect(dialog.getByRole("button", { name: "Đã hiểu", exact: true })).toBeVisible();
-  await expect(dialog.getByRole("img")).toHaveCount(3);
-  const scroll = page.getByLabel("Nội dung hướng dẫn sử dụng", { exact: true });
-  expect(await scroll.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
-  const lockedScrollY = await page.evaluate(() => scrollY);
-  await scroll.evaluate((element) => { element.scrollTop = element.scrollHeight; });
-  await expect(dialog.getByRole("button", { name: "Đã hiểu", exact: true })).toBeInViewport();
-  expect(await page.evaluate(() => scrollY)).toBe(lockedScrollY);
+test("the tour starts only from Help and can be skipped", async ({ page }) => {
+  const tip = page.getByRole("region", { name: "Hướng dẫn thao tác" });
+  await page.goto("/send-help");
+  await expect(page.getByLabel("Mô tả yêu cầu", { exact: true })).toBeVisible();
+  await expect(tip).toHaveCount(0);
+  await startTour(page);
+  await expect(tip).toContainText("1. Chọn cách gửi");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await dialog.getByRole("button", { name: "Đã hiểu", exact: true }).focus();
-  await page.keyboard.press("Tab");
-  expect(await page.evaluate(() => !!document.activeElement?.closest("dialog"))).toBe(true);
-  await scroll.evaluate((element) => { element.scrollTop = 0; });
-  await page.screenshot({ path: `artifacts/judge-intro-${info.project.name}.png` });
-  await dialog.getByRole("button", { name: "Đã hiểu", exact: true }).click();
-  await expect(dialog).not.toBeVisible();
-  await expect(page.getByRole("heading", { name: "Đăng nhập", exact: true })).toBeVisible();
+  await tip.getByRole("button", { name: "Bỏ qua hướng dẫn", exact: true }).click();
+  await expect(tip).toHaveCount(0);
   await page.reload();
-  await expect(dialog).not.toBeVisible();
+  await expect(page.getByLabel("Mô tả yêu cầu", { exact: true })).toBeVisible();
+  await expect(tip).toHaveCount(0);
 });
 
 test("sender follows actual controls, sees feedback and does not repeat after returning home", async ({ page }, info) => {
-  await page.goto("/login");
-  await page.getByText("Hướng dẫn & tùy chọn", { exact: true }).click();
-  await page.getByRole("button", { name: "Hướng dẫn demo", exact: true }).click();
-  await page.getByRole("button", { name: "Đã hiểu", exact: true }).click();
-  await page.getByRole("link", { name: "Trải nghiệm demo", exact: true }).click();
+  await startTour(page);
   const tip = page.getByRole("region", { name: "Hướng dẫn thao tác" });
   await expect(tip).toContainText("1. Chọn cách gửi");
   await page.getByRole("button", { name: "Mô tả vấn đề", exact: true }).click();
@@ -173,9 +141,7 @@ test("sender follows actual controls, sees feedback and does not repeat after re
   await page.getByText("Lịch sử yêu cầu và hướng dẫn", { exact: true }).click();
   await expect(tip).not.toBeVisible();
   await page.getByRole("link", { name: "VNG Support", exact: true }).click();
-  await page.getByRole("link", { name: "Tôi cần hỗ trợ", exact: true }).click();
-  await page.getByText("Hướng dẫn & tùy chọn", { exact: true }).click();
-  await page.getByRole("link", { name: "Trải nghiệm demo", exact: true }).click();
+  await openFromMenu(page, "Gửi yêu cầu");
   await expect(tip).not.toBeVisible();
   await page.reload();
   await expect(tip).not.toBeVisible();
@@ -187,21 +153,16 @@ test("reviewer tour is independent and never executes a decision automatically",
   } });
   expect(response.ok()).toBe(true);
   const { data: row } = await response.json();
-  await page.goto("/login");
-  await page.getByText("Hướng dẫn & tùy chọn", { exact: true }).click();
-  await page.getByRole("button", { name: "Hướng dẫn demo", exact: true }).click();
-  await page.getByRole("button", { name: "Đã hiểu", exact: true }).click();
-  await page.getByRole("link", { name: "Trải nghiệm demo", exact: true }).click();
+  await startTour(page);
   const tip = page.getByRole("region", { name: "Hướng dẫn thao tác" });
   await expect(tip).toBeVisible();
   await page.getByRole("link", { name: "VNG Support", exact: true }).click();
-  await page.getByRole("link", { name: "Tôi cần hỗ trợ", exact: true }).click();
-  await page.getByText("Hướng dẫn & tùy chọn", { exact: true }).click();
-  await page.getByRole("link", { name: "Trải nghiệm demo", exact: true }).click();
+  await openFromMenu(page, "Gửi yêu cầu");
   await expect(tip).not.toBeVisible();
   await page.getByRole("link", { name: "VNG Support", exact: true }).click();
-  await page.getByRole("link", { name: "Dành cho Admin", exact: true }).click();
+  await openFromMenu(page, "Bàn hỗ trợ");
   await expect(tip).toContainText("1. Tìm yêu cầu cần xử lý");
+  await openFilters(page);
   await page.getByLabel("Hiển thị", { exact: true }).selectOption("all");
   await expect(tip).toContainText("2. Mở một hồ sơ");
   await page.locator(`a[href="/review?requestId=${row.id}"]`).click();
@@ -219,23 +180,14 @@ test("reviewer tour is independent and never executes a decision automatically",
   await expect(page.locator("#request-audit")).toContainText("Dừng yêu cầu demo để kiểm tra nhật ký.");
   await tip.getByRole("button", { name: "Hoàn tất hướng dẫn" }).click();
   await page.getByRole("link", { name: "VNG Support", exact: true }).click();
-  await page.getByRole("link", { name: "Dành cho Admin", exact: true }).click();
+  await openFromMenu(page, "Bàn hỗ trợ");
   await expect(tip).not.toBeVisible();
 });
 
-test("a fresh tab offers the introduction and starts the sender tour again", async ({ page, context }) => {
-  await page.goto("/login");
-  await page.getByText("Hướng dẫn & tùy chọn", { exact: true }).click();
-  await page.getByRole("button", { name: "Hướng dẫn demo", exact: true }).click();
-  await page.getByRole("button", { name: "Đã hiểu", exact: true }).click();
+test("the tour can be started again from a fresh tab", async ({ page, context }) => {
+  await startTour(page);
   await page.close();
   const fresh = await context.newPage();
-  await fresh.goto("/login");
-  await fresh.getByText("Hướng dẫn & tùy chọn", { exact: true }).click();
-  await expect(fresh.getByRole("heading", { name: "Đăng nhập", exact: true })).toBeVisible();
-  await fresh.getByRole("button", { name: "Hướng dẫn demo", exact: true }).click();
-  await expect(fresh.getByRole("dialog", { name: "Bắt đầu cùng VNG Support" })).toBeVisible();
-  await fresh.getByRole("button", { name: "Đã hiểu", exact: true }).click();
-  await fresh.getByRole("link", { name: "Trải nghiệm demo", exact: true }).click();
+  await startTour(fresh);
   await expect(fresh.getByRole("region", { name: "Hướng dẫn thao tác" })).toContainText("1. Chọn cách gửi");
 });

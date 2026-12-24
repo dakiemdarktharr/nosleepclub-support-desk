@@ -128,7 +128,7 @@ export function SupportResult({
             {canonical.evidence.map((item, index) => (
               <li key={index} className="break-words whitespace-pre-wrap">
                 <strong>{t(labelForField(item.field))}: </strong>
-                {t(item.quote)}
+                {t.exact(item.quote)}
               </li>
             ))}
           </ul>

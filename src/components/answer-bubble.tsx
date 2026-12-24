@@ -18,7 +18,7 @@ export function AnswerBubble({
     <div className="assistant-reveal" aria-live="polite">
       <article className="answer-bubble" aria-label={t("Câu trả lời của trợ lý")}>
         <p className="assistant-byline">
-          {t(audience === "employee" && item.source !== "mock"
+          {t(audience === "employee" && item.source !== "mock" && (cached || item.source !== "openai")
             ? "Navi"
             : cached
               ? "VNG Support · Câu trả lời từ bộ nhớ đệm"

@@ -27,6 +27,10 @@ for (const source of ["draft", "manual"] as const) {
       await expect(option).toBeVisible();
       message = await option.locator("span").innerText();
       await option.click();
+      // The preview shows the same words on one flow; the message keeps its line breaks.
+      const inserted = await composer.inputValue();
+      expect(inserted.replace(/\s+/g, " ").trim()).toBe(message.replace(/\s+/g, " ").trim());
+      message = inserted;
     } else {
       await composer.fill("   ");
       await expect(send).toBeDisabled();

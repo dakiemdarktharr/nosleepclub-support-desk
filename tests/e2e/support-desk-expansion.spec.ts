@@ -1,4 +1,5 @@
 import { test, expect } from "./fixtures";
+import { openFilters } from "./intake-helpers";
 
 test("three division tabs receive only their routed requests, support keyboard switching and survive reload", async ({ page, request }, info) => {
   const rows = [];
@@ -10,22 +11,24 @@ test("three division tabs receive only their routed requests, support keyboard s
   await page.goto("/review");
   await expect(page.getByRole("tablist", { name: "Ban tiếp nhận" }).getByRole("tab")).toHaveCount(3);
   await page.getByLabel("Gộp yêu cầu cùng vấn đề").uncheck();
+  await openFilters(page);
   await page.getByLabel("Hiển thị", { exact: true }).selectOption("all");
-  for (const [index, name] of ["Ban IT", "Ban Commercial", "Ban HR"].entries()) {
-    await page.getByRole("tab", { name, exact: true }).click();
+  // The plug sits in the selected socket, so press each tab beside it.
+  for (const [index, name] of ["IT", "Thương mại", "Nhân sự"].entries()) {
+    await page.getByRole("tab", { name, exact: true }).click({ position: { x: 8, y: 8 } });
     await expect(page.getByRole("tab", { name, exact: true })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator(`a[href='/review?requestId=${rows[index].id}']`)).toBeVisible();
-    await page.getByRole("tab", { name, exact: true }).click();
+    await page.getByRole("tab", { name, exact: true }).click({ position: { x: 8, y: 8 } });
     await expect(page.locator(`a[href='/review?requestId=${rows[index].id}']`)).toBeVisible();
     for (const row of rows.filter((_, other) => other !== index)) await expect(page.locator(`a[href='/review?requestId=${row.id}']`)).toHaveCount(0);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: `artifacts/support-desk-divisions-${info.project.name}.png`, fullPage: true });
   await page.reload();
-  await expect(page.getByRole("tab", { name: "Ban HR", exact: true })).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("tab", { name: "Ban HR", exact: true }).focus();
+  await expect(page.getByRole("tab", { name: "Nhân sự", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Nhân sự", exact: true }).focus();
   await page.keyboard.press("ArrowLeft");
-  await expect(page.getByRole("tab", { name: "Ban Commercial", exact: true })).toBeFocused();
+  await expect(page.getByRole("tab", { name: "Thương mại", exact: true })).toBeFocused();
   await expect(page.locator(`a[href='/review?requestId=${rows[1].id}']`)).toBeVisible();
 });
 
@@ -58,11 +61,11 @@ test("a delayed IT response cannot replace the selected HR queue", async ({ page
   try {
     await page.goto("/review");
     await received;
-    await page.getByRole("tab", { name: "Ban HR", exact: true }).click();
+    await page.getByRole("tab", { name: "Nhân sự", exact: true }).click();
     await expect(page.locator(`a[href='/review?requestId=${row.id}']`)).toBeVisible();
     const finished = page.waitForResponse(value => new URL(value.url()).searchParams.get("division") === "IT");
     release(); await finished;
-    await expect(page.getByRole("tab", { name: "Ban HR", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: "Nhân sự", exact: true })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator(`a[href='/review?requestId=${row.id}']`)).toBeVisible();
   } finally { release(); }
 });

@@ -57,7 +57,7 @@ export function SiteAccess() {
       {url && <div className="site-qr" role="img" aria-label={t("Mã QR mở màn hình chọn vai trò")}>
         <QRCodeCanvas value={url} size={256} level="M" marginSize={4} />
       </div>}
-      <label className="field">URL<input ref={urlField} value={url} readOnly onFocus={(event) => event.target.select()} /></label>
+      <label className="field">URL<input ref={urlField} aria-label={t("URL website")} value={url} readOnly onFocus={(event) => event.target.select()} /></label>
       {url && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(url).hostname) && <p className="notice">{t("Đây là địa chỉ trên máy hiện tại. Để quét từ điện thoại, mở website bằng đường dẫn đã triển khai hoặc địa chỉ mạng mà điện thoại truy cập được.")}</p>}
       <div className="site-access-actions">
         <button className="button primary" onClick={copyUrl}>{t("Sao chép URL")}</button>

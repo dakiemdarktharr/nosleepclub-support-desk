@@ -1,13 +1,14 @@
 import { test, expect } from "./fixtures";
+import { openFromMenu } from "./intake-helpers";
 const id = "bbbbbbbb-bbbb-4bbb-abbb-bbbbbbbbbbbb";
 const scope = { environment: "sandbox", resource: "project", operation: "read", target: "project-demo" };
 const profile = { id, version: 1, name: "Job giả lập Alpha", scopes: [scope], active: true };
-test("home offers two roles and guest access; support opens password-free login and optional tools", async ({ page }) => {
+test("home offers asking and the support desk; the menu opens password-free login", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("main a")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: "Hỏi Navi", exact: true })).toBeVisible();
   await expect(page.getByLabel("ID nhân viên", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Dành cho Admin", exact: true })).toHaveAttribute("href", "/review");
-  await page.getByRole("link", { name: "Tôi cần hỗ trợ", exact: true }).click();
+  await expect(page.locator(".site-nav a[href='/review']")).toHaveText("Bàn hỗ trợ");
+  await openFromMenu(page, "Đăng nhập");
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("heading", { name: "Đăng nhập", exact: true })).toBeVisible();
   await expect(page.getByLabel("ID nhân viên", { exact: true })).toBeVisible();
@@ -15,7 +16,6 @@ test("home offers two roles and guest access; support opens password-free login 
   await expect(page.getByRole("link", { name: "Nhân viên mới?" })).toBeVisible();
   await expect(page.getByText("Dùng ID đã được IT cấp", { exact: false })).toHaveCount(0);
   await expect(page.getByText("Truy cập bằng ID là chế độ demo", { exact: false })).toHaveCount(0);
-  await page.getByText("Hướng dẫn & tùy chọn", { exact: true }).click();
   await expect(page.getByRole("link", { name: "Theo dõi đơn cấp ID" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
@@ -64,8 +64,8 @@ test("existing job shows fixed scope; tracking reveals issued ID only after appr
 test("IT controls require server-assigned authority; guide remains reachable on mobile", async ({ page }) => {
   await page.goto("/identity/review"); await expect(page.getByRole("main").getByRole("alert")).toContainText("Đăng nhập");
   await expect(page.getByRole("button", { name: "Duyệt và cấp ID" })).toHaveCount(0);
-  await page.goto("/help"); await expect(page.getByRole("heading", { name: "Bắt đầu từ việc bạn cần làm" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Verify / Kiểm thử" })).toHaveAttribute("href", "/verify");
+  await page.goto("/help"); await expect(page.getByRole("heading", { name: "Hướng dẫn", exact: true })).toBeVisible();
+  await page.goto("/review"); await expect(page.getByRole("link", { name: "Kiểm thử", exact: true })).toHaveAttribute("href", "/verify");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 

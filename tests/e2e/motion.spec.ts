@@ -1,57 +1,48 @@
 import { expect, test } from "./fixtures";
+import { openFromMenu } from "./intake-helpers";
 
-for (const [label, destination] of [
-  ["Tôi cần hỗ trợ", "/login"],
-  ["Dành cho Admin", "/review"],
-  ["Đăng nhập không cần tài khoản", "/guest"],
-]) {
-  test(`line reveal enters ${destination}, logo wipes home and back still works`, async ({ page }, info) => {
+for (const [name, destination] of [
+  ["Đăng nhập", "/login"],
+  ["Bàn hỗ trợ", "/review"],
+  ["Gửi yêu cầu", "/guest"],
+] as const) {
+  test(`the same switchboard travels to ${destination}, home and back`, async ({ page }) => {
     await page.goto("/");
-    const entry = page.getByRole("link", { name: label, exact: true });
-    await expect(entry).toBeVisible();
-    if (destination === "/login") {
-      await page.evaluate(async () => {
-        await document.fonts.ready;
-        await Promise.all(Array.from(document.images, img => img.decode().catch(() => {})));
-      });
-      await page.screenshot({ path: `artifacts/motion-home-${info.project.name}.png`, fullPage: true, animations: "disabled" });
-    }
-    await entry.focus();
-    await page.keyboard.press("Enter");
-    await expect(page.locator('[data-transition="line"]')).toBeAttached();
+    await page.locator(".exchange-canvas").evaluate(element => { (window as Window & { stage?: Element }).stage = element; });
+    const sameStage = () => page.evaluate(() => document.querySelector(".exchange-canvas") === (window as Window & { stage?: Element }).stage);
+    await openFromMenu(page, name);
     await expect(page).toHaveURL(new RegExp(`${destination}$`));
-    await expect(page.locator(".route-curtain")).toHaveCount(0);
+    expect(await sameStage()).toBe(true);
     await page.getByRole("link", { name: "VNG Support", exact: true }).click();
-    await expect(page.locator('[data-transition="wipe"]')).toBeAttached();
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.locator(".route-curtain")).toHaveCount(0);
-    await expect(page.locator("main a")).toHaveCount(3);
+    await expect(page.getByRole("button", { name: "Hỏi Navi", exact: true })).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(new RegExp(`${destination}$`));
+    expect(await sameStage()).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
 
-test("buttons respond to pointer and keyboard without emulated touch hover", async ({ page }, info) => {
+test("buttons respond to pointer and keyboard", async ({ page }, info) => {
   await page.goto("/guest");
-  const button = page.getByRole("button", { name: "Mô tả vấn đề", exact: true });
+  const button = page.getByRole("button", { name: "Gửi", exact: true });
+  await expect(button).toHaveCSS("transform", "none");
   if (info.project.name === "chromium") {
     await button.hover();
-    await expect(button).toHaveCSS("scale", "1.025");
+    await expect(button).toHaveCSS("background-color", "rgb(255, 115, 64)");
   }
   await button.focus();
   await page.keyboard.down("Space");
-  await expect(button).toHaveCSS("scale", "0.97");
+  await expect(button).toHaveCSS("transform", "matrix(0.985, 0, 0, 0.985, 0, 2)");
   await page.keyboard.up("Space");
-  if (info.project.name === "mobile") await expect(button).toHaveCSS("scale", "none");
+  await expect(button).toHaveCSS("transform", "none");
 });
 
-test("reduced motion skips curtains and retains a static, labelled AI progress bar", async ({ page }) => {
+test("reduced motion keeps navigation instant and retains a static, labelled AI progress bar", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await page.getByRole("link", { name: "Đăng nhập không cần tài khoản", exact: true }).click();
+  await page.getByRole("link", { name: "Hỏi Navi", exact: true }).click();
   await expect(page).toHaveURL(/\/guest$/);
-  await expect(page.locator(".route-curtain")).toHaveCount(0);
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route("**/api/support/preview", async route => { await gate; await route.continue(); });
@@ -120,13 +111,12 @@ test("request skeleton resolves to the original record and followup shows AI pro
   await expect(page.getByText("Trạng thái:")).toContainText("Đang chờ nhân viên");
 });
 
-test("changing reduced-motion preference cancels a curtain immediately", async ({ page }) => {
+test("changing the reduced-motion preference mid-move leaves the page usable", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Tôi cần hỗ trợ", exact: true }).click();
-  await expect(page.locator(".route-curtain")).toBeAttached();
+  await openFromMenu(page, "Đăng nhập");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(page.locator(".route-curtain")).toHaveCount(0);
   await expect(page.getByLabel("ID nhân viên", { exact: true })).toBeEditable();
+  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
 
 test("a stalled API releases the pending UI at the deadline without clearing the draft", async ({ page }) => {
@@ -144,16 +134,19 @@ test("a stalled API releases the pending UI at the deadline without clearing the
   await expect(input).toHaveValue("DNS là gì?");
 });
 
-test("first-visit onboarding waits for the role reveal and remains dismissible", async ({ page }) => {
-  await page.addInitScript(() => sessionStorage.clear());
+test("the first visit shows a short loading screen once, and no tour opens by itself", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Dành cho Admin", exact: true }).click();
-  await expect(page.locator('[data-transition="line"]')).toBeAttached();
-  await expect(page.getByRole("dialog", { name: "Bắt đầu cùng VNG Support" })).not.toBeVisible();
-  await expect(page.locator(".route-curtain")).toHaveCount(0);
-  const intro = page.getByRole("dialog", { name: "Bắt đầu cùng VNG Support" });
-  await expect(intro).toBeVisible();
-  await intro.getByRole("button", { name: "Đã hiểu" }).click();
-  await expect(intro).not.toBeVisible();
-  await expect(page.getByRole("heading", { name: "Tiếp nhận hỗ trợ", exact: true })).toBeVisible();
+  await page.evaluate(() => sessionStorage.clear());
+  await page.context().addInitScript(() => { if (!sessionStorage.getItem("cleared")) { sessionStorage.clear(); sessionStorage.setItem("cleared", "1"); } });
+  const visitor = await page.context().newPage();
+  await visitor.goto("/");
+  await expect(visitor.locator(".loader")).toBeVisible();
+  await expect(visitor.locator(".loader")).toHaveCount(0, { timeout: 6000 });
+  await visitor.getByLabel("Bạn đang gặp vấn đề gì?").click();
+  await visitor.reload();
+  await expect(visitor.getByLabel("Bạn đang gặp vấn đề gì?")).toBeVisible();
+  await expect(visitor.locator(".loader")).toBeHidden();
+  await openFromMenu(visitor, "Bàn hỗ trợ");
+  await expect(visitor.getByRole("heading", { name: "Tiếp nhận hỗ trợ", exact: true })).toBeVisible();
+  await expect(visitor.getByRole("region", { name: "Hướng dẫn thao tác" })).toHaveCount(0);
 });

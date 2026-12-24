@@ -4,7 +4,7 @@ import { employeeIdentity } from "./intake-helpers";
 
 test("QR decodes to the role picker and URL can be copied from any page", async ({ page, context }, info) => {
   await page.goto("/review?requestId=00000000-0000-4000-8000-000000000000#private-detail");
-  await page.getByRole("button", { name: "URL / QR", exact: true }).click();
+  await page.getByRole("button", { name: "Mở trên điện thoại", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Mở website trên điện thoại" });
   await expect(dialog).toBeVisible();
   const pixels = await dialog.locator("canvas").evaluate((canvas) => {
@@ -22,13 +22,12 @@ test("QR decodes to the role picker and URL can be copied from any page", async 
   await page.screenshot({ path: `artifacts/site-qr-${info.project.name}.png` });
   await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
   await expect(dialog).not.toBeVisible();
-  await expect(page.getByRole("button", { name: "URL / QR", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Mở trên điện thoại", exact: true })).toBeFocused();
   // A scan opens a fresh tab with no guide flags, as on another device.
   const scanned = await context.newPage();
   await scanned.goto(decoded!.data);
-  await expect(scanned.getByRole("heading", { name: "Bạn cần hỗ trợ gì hôm nay?" })).toBeVisible();
-  await expect(scanned.getByRole("link", { name: "Tôi cần hỗ trợ", exact: true })).toBeVisible();
-  await expect(scanned.getByRole("link", { name: "Dành cho Admin", exact: true })).toBeVisible();
+  await expect(scanned.getByRole("heading", { name: "Navi nối bạn tới đúng người hỗ trợ" })).toBeVisible();
+  await expect(scanned.getByRole("button", { name: "Hỏi Navi", exact: true })).toBeVisible();
 });
 
 test("pages and QR dialog fit narrow phones and landscape without horizontal scrolling", async ({ page, request }) => {
@@ -46,7 +45,7 @@ test("pages and QR dialog fit narrow phones and landscape without horizontal scr
       await expect(page.getByRole("main")).toBeVisible();
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), { message: `${route} fits ${viewport.width}px` }).toBe(true);
     }
-    await page.getByRole("button", { name: "URL / QR", exact: true }).click();
+    await page.getByRole("button", { name: "Mở trên điện thoại", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Mở website trên điện thoại" });
     await expect(dialog).toBeVisible();
     expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);

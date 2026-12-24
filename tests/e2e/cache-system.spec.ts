@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
+import { openFilters } from "./intake-helpers";
 
 async function expectGroupedResults(page: Page) {
   const report = page.getByRole("region", { name: "Thống kê kết quả cache", exact: true });
@@ -66,6 +67,7 @@ test("test cache system runs 42 real cases and restores grouped statistics", asy
   for (const title of ["lỗi kết nối VPN", "VPN ngắt kết nối", "lỗi kết nối Wi-Fi", "máy in offline"]) {
     await expect(page.locator(".it-request-row").filter({ hasText: `7 yêu cầu về ${title}` })).toHaveCount(1);
   }
+  await openFilters(page);
   await expect(page.getByLabel("Nguồn yêu cầu")).toHaveValue("verify");
   await expect(page.getByLabel("Hiển thị", { exact: true })).toHaveValue("all");
   await page.locator(".it-request-row").filter({ hasText: "7 yêu cầu về máy in offline" }).scrollIntoViewIfNeeded();

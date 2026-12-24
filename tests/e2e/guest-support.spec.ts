@@ -1,4 +1,5 @@
 import { freshTest as test, expect } from "./fixtures";
+import { openFromMenu } from "./intake-helpers";
 
 test("Marketing guest department survives validation, submission and tracking", async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem("vng-guest-department-v1", "marketing"));
@@ -17,7 +18,10 @@ test("Marketing guest department survives validation, submission and tracking", 
   expect(row.input.fields.employeeId).toBeUndefined();
   await expect(page).toHaveURL(new RegExp("/requests/" + row.id + "$"));
   await page.reload();
-  await expect(page.getByText("Phòng ban giả lập (phiên khách):", { exact: false })).toContainText("Marketing");
+  await expect(page.getByText("Trạng thái:")).toBeVisible();
+  await page.goto(`/review?requestId=${row.id}`);
+  await page.getByRole("button", { name: "Xem lịch sử & bằng chứng", exact: true }).click();
+  await expect(page.locator(".it-request-fields")).toContainText("Marketing");
 });
 
 test("fresh guest enters by keyboard, submits without employee identity and can track the request", async ({ page, context }, info) => {
@@ -25,7 +29,8 @@ test("fresh guest enters by keyboard, submits without employee identity and can 
   const identityCalls: string[] = [];
   page.on("request", request => { if (request.url().includes("/api/identity/")) identityCalls.push(request.url()); });
   await page.goto("/");
-  await page.getByRole("link", { name: "Đăng nhập không cần tài khoản", exact: true }).focus();
+  await expect(page.locator(".loader")).toHaveCount(0, { timeout: 8000 });
+  await page.getByRole("link", { name: "Hỏi Navi", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/guest$/);
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("vng-guest-department-v1"))).toBeTruthy();
@@ -34,7 +39,6 @@ test("fresh guest enters by keyboard, submits without employee identity and can 
   expect(await page.evaluate(() => sessionStorage.getItem("vng-guest-department-v1"))).toBe(firstDepartment);
   await expect(page.getByLabel("Mã nhân viên", { exact: true })).toHaveCount(0);
   await expect(page.getByLabel("Phòng ban", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Dành cho Admin", exact: true })).toHaveCount(0);
   await expect(page.locator("dialog[open]")).toHaveCount(0);
   await page.getByRole("button", { name: "Chọn theo danh mục", exact: true }).click();
   await page.getByRole("button", { name: "Mô tả vấn đề", exact: true }).click();
@@ -51,20 +55,19 @@ test("fresh guest enters by keyboard, submits without employee identity and can 
   expect(row.input.guestDepartment).toBeTruthy();
   expect(row.input.fields.employeeId).toBeUndefined();
   await expect(page).toHaveURL(new RegExp("/requests/" + row.id + "$"));
-  await expect(page.getByText("Phòng ban giả lập (phiên khách):", { exact: false })).toBeVisible();
+  await expect(page.getByText("Trạng thái:")).toBeVisible();
   await page.reload();
-  await expect(page.getByText("Phòng ban giả lập (phiên khách):", { exact: false })).toBeVisible();
+  await expect(page.getByText("Trạng thái:")).toBeVisible();
   await expect(page.getByRole("button", { name: "Sao chép liên kết theo dõi" })).toBeVisible();
   expect(identityCalls).toEqual([]);
-  await page.getByRole("link", { name: "Gửi yêu cầu", exact: true }).click();
+  await openFromMenu(page, "Gửi yêu cầu");
   await expect(page).toHaveURL(/\/guest$/);
   expect(await page.evaluate(() => sessionStorage.getItem("vng-guest-department-v1"))).toBe(firstDepartment);
   await page.goto("/");
-  await page.getByRole("link", { name: "Đăng nhập không cần tài khoản", exact: true }).click();
+  await page.getByRole("link", { name: "Hỏi Navi", exact: true }).click();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("vng-guest-department-v1"))).not.toBe(firstDepartment);
-  await expect(page.getByRole("region", { name: "Yêu cầu đã gửi" })).toContainText("Approved");
+  await expect(page.getByRole("region", { name: "Yêu cầu đã gửi" })).toContainText("Đã có hướng dẫn");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await expect(page.locator(".route-curtain")).toHaveCount(0);
   await page.screenshot({ path: `artifacts/guest-${info.project.name}.png`, fullPage: true });
 });
 
@@ -73,7 +76,7 @@ test("guest can submit without the removed notice even when browser storage is b
     Object.defineProperty(window, "sessionStorage", { get() { throw new Error("blocked for test"); } });
   });
   await page.goto("/");
-  await page.getByRole("link", { name: "Đăng nhập không cần tài khoản", exact: true }).click();
+  await page.getByRole("link", { name: "Hỏi Navi", exact: true }).click();
   await expect(page.locator(".guest-notice")).toHaveCount(0);
   await page.getByLabel("Mô tả yêu cầu", { exact: true }).fill("VPN không kết nối");
   const response = page.waitForResponse(r => r.url().endsWith("/api/support/preview"));
@@ -86,7 +89,7 @@ test("opening guest entry in another tab starts that tab's department without ch
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("vng-guest-department-v1"))).toBeTruthy();
   const original = await page.evaluate(() => sessionStorage.getItem("vng-guest-department-v1"));
   await page.goto("/");
-  const entry = page.getByRole("link", { name: "Đăng nhập không cần tài khoản", exact: true });
+  const entry = page.getByRole("link", { name: "Hỏi Navi", exact: true });
   await entry.evaluate(link => link.setAttribute("target", "_blank"));
   // Browsers may omit opener/sessionStorage cloning for target=_blank.
   // Fix only the new tab's RNG so an independent first draw cannot coincide.

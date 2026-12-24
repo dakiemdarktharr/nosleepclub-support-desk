@@ -5,7 +5,7 @@ import { IncidentUpdates } from "./incident-panel";
 import { useEffect, useState } from "react";
 import type { SupportRequest } from "@/domain/contracts";
 import { allFields } from "@/domain/catalog";
-import { displayId, statusLabels, optionName } from "@/domain/presentation";
+import { displayId, statusLabels } from "@/domain/presentation";
 import { browserApi, BrowserApiError } from "@/lib/browser-api";
 import { Alert, Button, Card, Textarea } from "./ui";
 import { ExchangeBoard } from "./exchange/exchange-board";

@@ -9,7 +9,7 @@ for (const [name, text, action, intent] of [
 ]) {
   test(`exact acceptance ${name}: guest UI, original input and persisted audit`, async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: "Đăng nhập không cần tài khoản", exact: true }).click();
+    await page.getByRole("link", { name: "Hỏi Navi", exact: true }).click();
     await page.getByLabel("Mô tả yêu cầu", { exact: true }).fill(text);
     const previewResponse = page.waitForResponse(r => r.url().endsWith("/api/support/preview"));
     await page.getByRole("button", { name: "Gửi", exact: true }).click();

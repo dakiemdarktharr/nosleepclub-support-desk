@@ -289,10 +289,11 @@ export function ReviewConsole({ requestId, initialVerifyRunId }: { requestId?: s
               aria-label={t("Danh sách yêu cầu")}
               aria-busy={loading}
             >
+              <div data-guide="reviewer-filters">
               <button type="button" className="button secondary it-filter-toggle" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>
                 <SlidersHorizontal size={18} aria-hidden="true" />{t("Bộ lọc")}
               </button>
-              <div className="it-filters" data-open={filtersOpen} data-guide="reviewer-filters">
+              <div className="it-filters" data-open={filtersOpen}>
                 <label className="it-search">{t("Tìm nội dung hoặc mã yêu cầu")}<div>
                     <Search size={18} aria-hidden="true" />
                     <input
@@ -405,6 +406,7 @@ export function ReviewConsole({ requestId, initialVerifyRunId }: { requestId?: s
                     <option value="AUTHORITY_REQUIRED">{t("Cần thẩm quyền")}</option>
                   </select>
                 </label>
+              </div>
               </div>
               <label className="check"><input type="checkbox" checked={groupIncidents} onChange={event => setGroupIncidents(event.target.checked)} />{t("Gộp yêu cầu cùng vấn đề")}</label>
               <div className="it-queue-caption">

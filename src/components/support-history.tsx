@@ -160,7 +160,7 @@ export function AuditTimeline({ events }: { events: AuditEvent[] }) {
 
             {event.safeEvidence.map((evidence, i) => (
               <p key={i} className="whitespace-pre-wrap">
-                {t(evidence)}
+                {t.exact(evidence)}
               </p>
             ))}
           </details>

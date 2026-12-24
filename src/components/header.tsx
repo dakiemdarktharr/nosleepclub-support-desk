@@ -23,7 +23,7 @@ export function Header() {
         <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true">
           <rect width="40" height="40" rx="12" fill="#f05a22" />
           <path d="M9 13.5c0-1.4 1.1-2.5 2.5-2.5h7c1 0 1.7.5 2.1 1.3l.9 1.9h7c1.4 0 2.5 1.1 2.5 2.5v10.8c0 1.4-1.1 2.5-2.5 2.5h-17A2.5 2.5 0 0 1 9 27.5z" fill="#ffcc04" />
-          <path d="M14.5 21.5c0 4 2.5 5.900 5.5 5.900s5.5-1.900 5.5-5.900z" fill="#202124" />
+          <path d="M14.5 21.5c0 4 2.5 5.9 5.5 5.9s5.5-1.9 5.5-5.9z" fill="#202124" />
         </svg>
         <span>VNG Support</span>
       </TransitionLink>

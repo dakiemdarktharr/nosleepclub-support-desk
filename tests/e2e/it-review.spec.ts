@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures";
-import { employeeIdentity } from "./intake-helpers";
+import { employeeIdentity, openFilters } from "./intake-helpers";
 
 test("redesigned workspace preserves the knowledge-review filter and candidate evidence", async ({
   page,
@@ -27,6 +27,7 @@ test("redesigned workspace preserves the knowledge-review filter and candidate e
   );
   expect(feedback.ok()).toBe(true);
   await page.goto("/review");
+  await openFilters(page);
   await page.getByLabel("Hiển thị", { exact: true }).selectOption("knowledge");
   const match = page.locator(
     `.review-list a[href='/review?requestId=${row.id}']`,
@@ -151,6 +152,7 @@ test("queue search opens the matching request and missing information still allo
   expect(response.ok()).toBe(true);
   const { data: row } = await response.json();
   await page.goto("/review");
+  await openFilters(page);
   await page.getByLabel("Hiển thị", { exact: true }).selectOption("all");
   await page
     .getByLabel("Tìm nội dung hoặc mã yêu cầu", { exact: true })
