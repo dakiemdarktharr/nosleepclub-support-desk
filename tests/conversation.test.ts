@@ -107,12 +107,12 @@ it("calls the answer model once with retrieved evidence and validates model labe
   const run = vi.fn(async () => ({
     label: "IDENTITY",
     text: "Mình là trợ lý VNG Support, có thể hướng dẫn bạn và giải đáp câu hỏi.",
-    knowledgeIds: ["support-kb-v2-identity"],
+    knowledgeIds: ["support-kb-v3-identity"],
     evidence: [
       {
-        knowledgeId: "support-kb-v2-identity",
+        knowledgeId: "support-kb-v3-identity",
         quote: knowledgeSeed
-          .find((row) => row._id === "support-kb-v2-identity")!
+          .find((row) => row._id === "support-kb-v3-identity")!
           .answer.slice(0, 80),
       },
     ],
@@ -121,7 +121,7 @@ it("calls the answer model once with retrieved evidence and validates model labe
   expect(run).toHaveBeenCalledOnce();
   expect(run.mock.calls[0]).toBeDefined();
   expect(row.assistance[0].answer?.knowledgeIds).toContain(
-    "support-kb-v2-identity",
+    "support-kb-v3-identity",
   );
 });
 it.each([
@@ -145,7 +145,7 @@ it("does not fabricate a software download, company entitlement or expired knowl
       knowledgeSeed,
       "google recovery",
       "GOOGLE_RECOVERY",
-      Date.parse("2027-01-01"),
+      Date.parse("2027-04-01"),
     ),
   ).toEqual([]);
   expect(() =>
@@ -376,10 +376,10 @@ it("does not retrieve superseded Mongo identity articles or revive them after re
   };
   const rows = [previous, current];
   expect(
-    rankKnowledge(rows, "bạn tên gì", "IDENTITY", Date.parse("2026-09-21")),
+    rankKnowledge(rows, "bạn tên gì", "IDENTITY", Date.parse("2026-12-25")),
   ).toEqual([current]);
   expect(
-    rankKnowledge(rows, "bạn tên gì", "IDENTITY", Date.parse("2027-01-01")),
+    rankKnowledge(rows, "bạn tên gì", "IDENTITY", Date.parse("2027-04-01")),
   ).toEqual([]);
 });
 

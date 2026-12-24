@@ -1,7 +1,7 @@
 import type { KnowledgeArticle } from "./knowledge";
 import type { AnswerSource } from "./contracts";
 import type { ConversationLabel } from "./conversation";
-const checkedAt = "2026-09-21";
+const checkedAt = "2026-12-24";
 const recovery: AnswerSource = {
   title: "Google: Khôi phục tài khoản",
   url: "https://support.google.com/accounts/answer/7682439?hl=vi",
@@ -205,14 +205,14 @@ const entries: Array<
 ];
 export const additionalKnowledge: KnowledgeArticle[] = entries.map(
   ([slug, label, title, keywords, answer, sources]) => ({
-    _id: `support-kb-v1-${slug}`,
+    _id: `support-kb-v2-${slug}`,
     label,
     title,
     keywords,
     answer,
     sources,
-    version: 1,
+    version: 2,
     reviewedAt: checkedAt,
-    expiresAt: "2026-12-20T00:00:00.000Z",
+    expiresAt: "2027-03-24T00:00:00.000Z",
   }),
 );

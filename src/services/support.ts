@@ -137,7 +137,7 @@ function recoverSafeGuidance(
     ? rankKnowledge(knowledgeSeed, conversation.question, conversation.label)[0] : undefined;
   if (conversation?.label === "GENERAL_GUIDE" &&
       reviewedTopic?.label === conversation.label &&
-      reviewedTopic._id !== "support-kb-v1-general_guide") {
+      !reviewedTopic._id.endsWith("-general_guide")) {
     candidate = conversationalCanonical(baseline, conversation);
   } else if (baseline.intentLabel === "GENERAL_HOW_TO" ||
       !guidanceRules.some((rule) => rule.labels.some((label) => label === baseline.intentLabel))) {

@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { knowledgeSeed } from "@/domain/knowledge";
 import { rankKnowledge } from "@/lib/support-knowledge";
 
-const now = Date.parse("2026-09-22T00:00:00Z");
+const now = Date.parse("2026-12-25T00:00:00Z");
 const good = knowledgeSeed.find((row) => row.label === "GOOGLE_RECOVERY")!;
 it.each([null, 42, { ...good, sources: "not-an-array" }, { ...good, sources: [null] }, { ...good, sources: [{ ...good.sources[0], url: null }] }, { ...good, keywords: null }])("skips malformed storage documents without suppressing a valid reviewed match: %j", (bad) => {
   const rows = [bad, good];

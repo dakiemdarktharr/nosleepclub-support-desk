@@ -5,7 +5,7 @@ import { normalize } from "@/domain/text";
 import { rankKnowledge } from "@/lib/support-knowledge";
 import type { ConversationLabel } from "@/domain/conversation";
 import cases from "./fixtures/rag-retrieval.json";
-const now = Date.parse("2026-09-21T12:00:00Z");
+const now = Date.parse("2026-12-24T12:00:00Z");
 // Frozen baseline algorithm from 7c26cae, same expanded corpus: isolates retrieval from content coverage.
 function baseline(question: string, label: string) {
   const text = normalize(question);
@@ -101,7 +101,7 @@ it("rejects unreviewed, tampered and expired Mongo documents without trusting a 
       knowledgeSeed,
       "bạn tên gì",
       "IDENTITY",
-      Date.parse("2027-01-01"),
+      Date.parse("2027-04-01"),
     ),
   ).toEqual([]);
 });

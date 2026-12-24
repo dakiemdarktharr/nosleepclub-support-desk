@@ -16,7 +16,7 @@ const collection = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.useFakeTimers();
-  vi.setSystemTime(new Date("2026-09-22T00:00:00Z"));
+  vi.setSystemTime(new Date("2026-12-25T00:00:00Z"));
   // A storage-boundary fake, not a live Mongo call or persistence receipt.
   vi.mocked(supportDatabase).mockReturnValue({ collection: () => collection } as unknown as ReturnType<typeof supportDatabase>);
 });

@@ -29,6 +29,24 @@ Không kéo dài expiry tự động. Kiểm tra lại nguồn rồi tạo revis
 - Software/GPU preparation/browser/how-to của gói là hướng dẫn tổng quát do AI soạn và cần thành viên review; không gắn nhãn chính sách VNG hoặc tài liệu nhà phát hành chưa kiểm chứng.
 
 
+## Rà soát lại ngày 24/12/2026
+
+25 bài hết hạn ngày 20/12/2026 được AI đối chiếu lại theo yêu cầu của chủ dự án; chưa có người thứ hai kiểm tra. Nội dung câu trả lời giữ nguyên. Mỗi bài có ID revision mới, hết hạn ngày 24/03/2027; ID cũ nằm trong `supersededKnowledgeIds`. Fixture benchmark chỉ đổi ID theo revision, không đổi câu hỏi hay bài mong đợi.
+
+| Bài | Đối chiếu với |
+| --- | --- |
+| Google (4 bài) | https://support.google.com/accounts/answer/7682439?hl=vi, https://support.google.com/accounts/answer/7299973?hl=vi |
+| Chính sách VNG, nghỉ phép, làm việc từ xa | https://vng.com.vn/news/enterprise/chien-luoc-phat-trien-con-nguoi.html. Trang có nhắc nghỉ phép nhưng không nêu số ngày, và không nêu quy định làm việc từ xa. |
+| Phần mềm (4 bài) | https://support.microsoft.com/en-us/windows/security/threat-malware-protection/protect-your-pc-from-unwanted-software, https://learn.microsoft.com/en-us/windows/security/application-security/application-control/user-account-control/how-it-works, https://support.apple.com/en-us/102445, https://support.apple.com/guide/mac-help/see-if-your-mac-works-with-new-products-syspfl2291/mac |
+| Chi phí GPU | https://docs.cloud.google.com/compute/docs/accelerator-optimized-machines (ổ đĩa và mạng tính phí riêng) |
+| Trang web không tải | https://support.google.com/chrome/answer/6098869, https://support.google.com/chrome/answer/95617 |
+| Bữa sáng | https://www.bhf.org.uk/informationsupport/heart-matters-magazine/nutrition/7-healthy-breakfasts-for-busy-people |
+| Bánh kem | https://www.meiji.co.jp/meiji-shokuiku/shokuikurecipe/recipe/0920.html (lượng kem), https://bcdairy.ca/tips-for-making-whipped-cream (cách đánh kem), https://www.recipesaresimple.com/recipe/strawberry-whipped-cream-sponge-cake/ (để lạnh) |
+| Chào hỏi, tên, khả năng, nhóm GPU trong demo | Hành vi hiện tại của ứng dụng và `src/domain/catalog.ts` |
+| Gợi ý bữa ăn, làm rõ câu hỏi, mô tả lỗi, chuẩn bị GPU (2 bài), quota GPU | Không có nguồn chính thức: chỉ là gợi ý, câu hỏi lại hoặc nêu rõ chưa có chính sách nội bộ |
+
+Chưa xác minh được, và không bài nào khẳng định: số ngày nghỉ, quy định làm việc từ xa, quota/quyền GPU và quy trình phê duyệt thật của VNG.
+
 ## Storage-boundary fix on base 92d140a
 
 MongoDB generic TypeScript types do not validate stored documents. Before comparing a record to the reviewed corpus, `rankKnowledge` now validates each record and nested source with a runtime schema. Invalid records are skipped independently; one malformed `sources` object cannot discard valid matches from the same query. Returned records contain only validated fields.

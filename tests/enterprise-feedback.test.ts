@@ -89,7 +89,7 @@ it("a requested chat handoff names a human queue rather than the assistant", asy
 it("does not mistake a YouTube video problem for account recovery", async () => {
   const row = await submitSupport(input("Video YouTube không mở được"));
   expect(row.canonical?.conversation?.label).toBe("GENERAL_GUIDE");
-  expect(row.assistance[0].answer?.knowledgeIds).not.toContain("support-kb-v1-google_recovery");
+  expect(row.assistance[0].answer?.knowledgeIds).not.toContain("support-kb-v2-google_recovery");
 });
 it.each(["tiếp tục", "tôi vẫn chưa được", "bước tiếp theo là gì"])("neutral terse feedback retains the diagnostic context: %s", async (question) => {
   const row = await submitSupport(input("VPN không kết nối"));
