@@ -395,12 +395,14 @@ html:not([data-exchange-ready]) .jack[data-on="true"] .jack-socket { border-colo
 .loader-line { position: relative; width: min(560px, 82vw); height: 96px; }
 .loader-line i { position: absolute; top: 50%; translate: 0 -50%; }
 .loader-socket { right: 0; width: 88px; height: 88px; border: 18px solid var(--ink); border-radius: 50%; background: #0c0c0d; }
-.loader-plug { left: 0; width: 100%; height: 44px; animation: plug-in 1.5s cubic-bezier(.5, 0, .2, 1) both; }
-.loader-plug::before { content: ""; position: absolute; right: 74px; width: 92px; height: 44px; border-radius: 22px; background: var(--yellow); }
-.loader-plug::after { content: ""; position: absolute; right: 40px; top: 13px; width: 38px; height: 18px; border-radius: 0 9px 9px 0; background: #f3f3f0; }
-.loader-cord { left: -50vw; width: calc(50vw + 100% - 150px); height: 16px; border-radius: 8px; background: var(--yellow); transform-origin: left; animation: cord-in 1.5s cubic-bezier(.5, 0, .2, 1) both; }
+/* Cord, sleeve, grip, collar and pin overlap inside one moving part, so nothing can come between them. */
+.loader-plug { position: absolute; inset: 0; animation: plug-in 1.5s cubic-bezier(.5, 0, .2, 1) both; }
+.loader-pin { right: 36px; width: 46px; height: 18px; border-radius: 0 9px 9px 0; background: #f3f3f0; }
+.loader-collar { right: 76px; width: 14px; height: 54px; border-radius: 5px; background: var(--ink); }
+.loader-grip { right: 86px; width: 76px; height: 44px; border-radius: 12px 4px 4px 12px; background: var(--yellow); }
+.loader-sleeve { right: 158px; width: 34px; height: 26px; border-radius: 6px 0 0 6px; background: repeating-linear-gradient(90deg, var(--ink) 0 6px, #3b3c40 6px 8px); }
+.loader-cord { right: 182px; width: 130vw; height: 16px; background: var(--yellow); }
 @keyframes plug-in { from { transform: translateX(-78%); } }
-@keyframes cord-in { from { transform: translateX(calc(-78vw * .55)); } }
 
 @media (max-width: 1180px) {
   .it-detail-grid { grid-template-columns: minmax(0, 1fr); }

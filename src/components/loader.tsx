@@ -28,6 +28,6 @@ export function Loader() {
   if (state === "gone") return null;
   return <div className="loader" data-state={state} role="status">
     <span className="sr-only">{pick("Connecting", "Đang kết nối")}</span>
-    <div className="loader-line" aria-hidden="true"><i className="loader-cord" /><i className="loader-plug" /><i className="loader-socket" /></div>
+    <div className="loader-line" aria-hidden="true"><i className="loader-socket" /><span className="loader-plug"><i className="loader-cord" /><i className="loader-sleeve" /><i className="loader-pin" /><i className="loader-grip" /><i className="loader-collar" /></span></div>
   </div>;
 }

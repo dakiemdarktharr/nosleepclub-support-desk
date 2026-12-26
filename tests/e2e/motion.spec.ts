@@ -141,6 +141,14 @@ test("the first visit shows a short loading screen once, and no tour opens by it
   const visitor = await page.context().newPage();
   await visitor.goto("/");
   await expect(visitor.locator(".loader")).toBeVisible();
+  // The cord and every part of its plug stay joined while they slide to the socket.
+  const gaps = await visitor.locator(".loader-plug").evaluate(plug => [0, 400, 750, 1500].flatMap(time => {
+    plug.getAnimations().forEach(animation => { animation.currentTime = time; });
+    const parts = [...plug.children].map(part => part.getBoundingClientRect()).sort((a, b) => a.left - b.left);
+    return parts.slice(1).map((part, index) => part.left - parts[index].right);
+  }));
+  expect(gaps).toHaveLength(16);
+  expect(Math.max(...gaps)).toBeLessThan(0);
   await expect(visitor.locator(".loader")).toHaveCount(0, { timeout: 6000 });
   await visitor.getByLabel("Bạn đang gặp vấn đề gì?").click();
   await visitor.reload();
