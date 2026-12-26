@@ -4,7 +4,7 @@ import {
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import {
-  buildBoard, buildNavi, buildPhone, buildPlug, buildShadow, cordMaterial, palette,
+  buildBoard, buildNavi, buildPhone, buildPlug, buildShadow, cordMaterial, naviFeet, naviTall, palette, plugShape,
   type BoardModel, type NaviModel, type PhoneModel,
 } from "./models";
 import { exchangeStore, lines, plugDrag, type Line } from "./store";
@@ -29,7 +29,7 @@ export class ExchangeScene {
   private cord = new Mesh(undefined, cordMaterial());
   private cable = new Mesh(undefined, cordMaterial());
   private cableCurve?: CatmullRomCurve3;
-  private cableHead = buildPlug(24);
+  private cableHead = buildPlug(24, 11);
   private cableLength = 0;
   private phone?: PhoneModel;
   private phoneAnchor: HTMLElement | null = null;
@@ -213,22 +213,23 @@ export class ExchangeScene {
     this.desk.rotation.set(this.lean.y * 0.05, this.lean.x * 0.055, 0);
     this.shadow.position.set(x, y - now_.height / 2 - 14, -60);
     this.shadow.scale.set(now_.width * 1.16, Math.min(110, now_.width * 0.12), 1);
-    // Navi stands behind the right end, showing everything down to the wordmark.
-    const tall = between(target.width * 0.31, 104, 400), scale = tall / 900;
+    // Navi stands on the box, feet and all.
+    const scale = between(target.width * 0.274, 104, 352) / naviTall;
     this.navi.group.scale.setScalar(scale);
-    this.navi.group.position.set(target.width * 0.17, target.height / 2 + 250 * scale - 6, -Math.min(84, target.width * 0.13) - 90 * scale);
+    this.navi.group.position.set(target.width * 0.19, target.height / 2 - naviFeet * scale, -Math.min(84, target.width * 0.13) * 0.5);
     this.navi.group.rotation.set(this.lean.y * 0.12, this.lean.x * 0.42, -this.lean.x * 0.06);
     return share < 1;
   }
 
   private jack(line: Line) {
     const model = this.board!.jacks[lines.indexOf(line)];
-    return new Vector3(model.x, model.y, 8 + this.board!.radius * 1.1);
+    // The collar sits against the socket ring.
+    return new Vector3(model.x, model.y, 7 + this.board!.radius * (plugShape.collar + 0.25));
   }
   private handPosition() {
     const hand = this.navi.hand.clone().sub(this.navi.arm.position).applyEuler(this.navi.arm.rotation).add(this.navi.arm.position);
     this.navi.group.updateMatrix();
-    return hand.applyMatrix4(this.navi.group.matrix).add(new Vector3(0, this.board!.radius * 0.4, this.board!.radius * 1.2));
+    return hand.applyMatrix4(this.navi.group.matrix).add(new Vector3(0, -this.board!.radius * 0.1, this.board!.radius * 0.5));
   }
 
   private movePlug(now: number) {
@@ -239,7 +240,7 @@ export class ExchangeScene {
     this.navi.head.position.y += ((this.line ? 9 : 0) - this.navi.head.position.y) * 0.2;
     if (this.line && !board.jacks[lines.indexOf(this.line)]) this.line = null;
     const goal = this.line ? this.jack(this.line) : this.handPosition();
-    const tilt = new Quaternion(), rest = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -1.15);
+    const tilt = new Quaternion(), rest = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 1.3);
     if (this.drag) {
       const [x, y] = this.toScene(this.drag.x, this.drag.y);
       const point = this.desk.worldToLocal(new Vector3(x, y, 60));
@@ -267,10 +268,11 @@ export class ExchangeScene {
   /** A rope: free points fall, keep their spacing and may not pass through the board. */
   private moveCord() {
     const board = this.board!, r = board.radius, thick = Math.max(4, r * 0.27);
-    const end = this.plug.localToWorld(new Vector3(0, 0, r * 1.25));
-    this.desk.worldToLocal(end);
+    // The cord ends inside the plug's sleeve and leaves along the plug's own line, so it never hangs beside it.
+    const end = new Vector3(0, 0, r * plugShape.cordEnd).applyQuaternion(this.plug.quaternion).add(this.plug.position);
+    const way = new Vector3(0, 0, 1).applyQuaternion(this.plug.quaternion);
     // Like on a real exchange, a weight keeps the cord short: it is only a little longer than its reach.
-    const start = board.hole, length = start.distanceTo(end) * 1.015;
+    const start = board.hole, length = start.distanceTo(end) * 1.015 + r * 0.5 * Math.max(0, way.z);
     if (!this.points.length) {
       this.points = Array.from({ length: cordPoints }, (_, index) => {
         const t = index / (cordPoints - 1), point = start.clone().lerp(end, t);
@@ -278,16 +280,17 @@ export class ExchangeScene {
         return point;
       });
       this.before = this.points.map((point) => point.clone());
-      for (let count = 0; count < 160; count++) this.stepCord(start, end, length, thick);
+      for (let count = 0; count < 160; count++) this.stepCord(start, end, way, length, thick);
     }
     let speed = 0;
-    for (let count = 0; count < 3; count++) speed = this.stepCord(start, end, length, thick);
+    for (let count = 0; count < 3; count++) speed = this.stepCord(start, end, way, length, thick);
     this.cord.geometry.dispose();
     this.cord.geometry = new TubeGeometry(new CatmullRomCurve3(this.points), 84, thick, 10);
     return speed > 0.12;
   }
-  private stepCord(start: Vector3, end: Vector3, length: number, thick: number) {
+  private stepCord(start: Vector3, end: Vector3, way: Vector3, length: number, thick: number) {
     const space = length / (cordPoints - 1), top = Number(this.size.split("x")[1]) / 2;
+    const lip = start.y - this.board!.radius * 0.75 + thick + 3;
     let speed = 0;
     this.points.forEach((point, index) => {
       const old = this.before[index], step = point.clone().sub(old).multiplyScalar(0.9);
@@ -300,6 +303,7 @@ export class ExchangeScene {
       this.points[0].copy(start);
       this.points[1].copy(start).setZ(start.z + space * 0.9);
       this.points[cordPoints - 1].copy(end);
+      this.points[cordPoints - 2].copy(end).addScaledVector(way, space * 0.95);
       for (let index = 1; index < cordPoints; index++) {
         const a = this.points[index - 1], b = this.points[index], gap = b.clone().sub(a);
         const distance = gap.length() || 1, push = ((distance - space) / distance) * 0.5;
@@ -307,10 +311,21 @@ export class ExchangeScene {
         a.add(gap);
         b.sub(gap);
       }
+      // A thick cord does not fold: neighbours two apart keep their distance.
+      for (let index = 2; index < cordPoints; index++) {
+        const a = this.points[index - 2], b = this.points[index], gap = b.clone().sub(a), distance = gap.length() || 1;
+        if (distance > space * 1.8) continue;
+        gap.multiplyScalar(((distance - space * 1.8) / distance) * 0.4);
+        a.add(gap);
+        b.sub(gap);
+      }
+      // It rests on the lip under the sockets instead of slipping behind the question card.
+      for (const point of this.points) point.y = Math.max(point.y, lip + point.z * 0.3);
       for (const point of this.points) if (point.y < top + thick && point.z < thick + 6) point.z = thick + 6;
     }
     this.points[0].copy(start);
     this.points[cordPoints - 1].copy(end);
+    this.points[cordPoints - 2].copy(end).addScaledVector(way, space * 0.95);
     return speed;
   }
 
@@ -325,8 +340,15 @@ export class ExchangeScene {
       return new Vector3(box.x + box.width / 2 - this.width / 2, -(box.y + box.height / 2), 0);
     });
     const key = path.map((point) => `${Math.round(point.x)},${Math.round(point.y)}`).join(";"), thick = between(this.width * 0.0125, 8, 17);
+    const plugSize = (24 * thick) / 11;
     if (key !== this.pathKey) {
       this.pathKey = key;
+      this.phoneAnchor ??= document.querySelector<HTMLElement>('[data-exchange="phone"]');
+      if (this.phoneAnchor) {
+        // The last mark is the phone's own socket: stop where the seated plug's sleeve begins.
+        const { spot, way } = this.phonePort(this.phoneAnchor), seated = plugSize * (plugShape.collar + 0.2 + plugShape.cordEnd);
+        path.splice(-1, 1, spot.clone().addScaledVector(way, seated + plugSize * 1.6), spot.clone().addScaledVector(way, seated));
+      }
       this.cableCurve = new CatmullRomCurve3(path, false, "centripetal");
       this.cableLength = Math.min(900, Math.round(this.cableCurve.getLength() / 9));
       this.cable.geometry.dispose();
@@ -341,12 +363,28 @@ export class ExchangeScene {
     const share = Math.max(0.0001, this.drawn), offset = this.height / 2 + this.top;
     this.cable.geometry.setDrawRange(0, Math.floor(share * this.cableLength) * 14 * 6);
     this.cable.position.set(0, offset, -40);
-    const head = curve.getPointAt(Math.floor(share * this.cableLength) / this.cableLength), way = curve.getTangentAt(share);
-    this.cableHead.position.set(head.x, head.y + offset, -40).addScaledVector(way, thick * 1.7);
+    const reach = Math.floor(share * this.cableLength) / this.cableLength, head = curve.getPointAt(reach), way = curve.getTangentAt(reach);
+    this.cableHead.position.set(head.x, head.y + offset, head.z - 40).addScaledVector(way, plugSize * plugShape.cordEnd);
     this.cableHead.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), way);
     this.cableHead.scale.setScalar(thick / 11);
-    this.cableHead.visible = this.furthest > 0 && this.drawn < 0.997;
+    this.cableHead.visible = this.furthest > 0;
     return this.drawn !== this.furthest;
+  }
+
+  /** The phone's socket in the long cable's own space. */
+  private phonePort(anchor: HTMLElement) {
+    this.phone ??= this.addPhone();
+    const box = this.rect(anchor), { group, port, portWay } = this.phone, turn = new Quaternion().setFromEuler(group.rotation);
+    const spot = port.clone().multiplyScalar(box.width / 440).applyQuaternion(turn);
+    spot.add(new Vector3(box.x + box.width / 2 - this.width / 2, -(box.y + box.height / 2) - box.height * 0.08, 40));
+    return { spot, way: portWay.clone().applyQuaternion(turn) };
+  }
+  private addPhone() {
+    const phone = buildPhone();
+    // It holds still: a cable is plugged into it.
+    phone.group.rotation.set(0.24, -0.18, 0);
+    this.scene.add(phone.group);
+    return phone;
   }
 
   private placePhone(now: number) {
@@ -354,12 +392,11 @@ export class ExchangeScene {
     if (!this.phoneAnchor) { if (this.phone) this.phone.group.visible = false; return false; }
     const box = this.rect(this.phoneAnchor), [x, y] = this.toScene(box.x + box.width / 2, box.y + box.height / 2);
     if (Math.abs(y) > this.height * 0.5 + box.height) { if (this.phone) this.phone.group.visible = false; return false; }
-    if (!this.phone) { this.phone = buildPhone(); this.scene.add(this.phone.group); }
+    this.phone ??= this.addPhone();
     const { group, handset } = this.phone;
     group.visible = true;
     group.position.set(x, y - box.height * 0.08, 0);
     group.scale.setScalar(box.width / 440);
-    group.rotation.set(0.24 + this.lean.y * 0.18, this.lean.x * 0.5 - 0.18, 0);
     if (this.drawn >= 0.97 && !this.rung) this.rung = now;
     const time = this.still ? 1 : this.rung ? (now - this.rung) / 1150 : 0;
     const hop = time < 1 ? Math.abs(Math.sin(time * Math.PI * 3)) * (1 - time) * 74 : 0;

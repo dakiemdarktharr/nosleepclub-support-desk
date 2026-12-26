@@ -1,7 +1,7 @@
 import {
   BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry,
-  ExtrudeGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
-  PlaneGeometry, Shape, ShapeGeometry, SphereGeometry, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector3,
+  ExtrudeGeometry, Float32BufferAttribute, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial,
+  PlaneGeometry, Shape, ShapeGeometry, SphereGeometry, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector2, Vector3,
   type Material,
 } from "three";
 import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -94,66 +94,156 @@ export function buildBoard(width: number, height: number, count: number): BoardM
   return { group, jacks, hole, radius, strip };
 }
 
-/** The plug points into the page (-z); its cord leaves toward the viewer and down. */
-export function buildPlug(radius: number) {
+/** Where things sit along a plug, in radii from its origin. */
+export const plugShape = { collar: 0.6, cordEnd: 1.62 };
+/** The plug points into the page (-z). Its sleeve closes around the cord, so the two read as one piece. */
+export function buildPlug(radius: number, cord = radius * 0.27) {
   const group = new Group(), turned = new Group();
-  const tip = solid(new CylinderGeometry(radius * 0.3, radius * 0.3, radius * 1.3, 18), plastic("#f3f3f0", 0.2));
+  const tip = solid(new CylinderGeometry(radius * 0.3, radius * 0.3, radius * 1.3, 18), plastic("#dfe2e4", 0.16));
   tip.position.y = -radius * 1.15;
-  const collar = solid(new CylinderGeometry(radius * 0.72, radius * 0.72, radius * 0.36, 28), plastic(palette.ink));
+  const collar = solid(new CylinderGeometry(radius * 0.76, radius * 0.76, radius * 0.36, 28), plastic(palette.ink));
   collar.position.y = -radius * 0.42;
-  const grip = solid(new CapsuleGeometry(radius * 0.58, radius * 0.9, 8, 26), plastic(palette.yellow));
-  grip.position.y = radius * 0.42;
-  turned.add(tip, collar, grip);
+  const turn = (points: Array<[number, number]>) => new LatheGeometry(points.map(([x, y]) => new Vector2(x, y)), 28);
+  const wide = Math.max(radius * 0.4, cord * 1.3);
+  const grip = solid(turn([[0.5, -0.26], [0.57, -0.2], [0.6, -0.08], [0.6, 0.74], [0.56, 0.86], [0.48, 0.92]].map(([x, y]) => [x * radius, y * radius] as [number, number])
+    .concat([[cord * 0.5, radius * 0.94]])), plastic(palette.yellow));
+  const sleeve: Array<[number, number]> = [];
+  for (let ring = 0; ring < 4; ring++) {
+    const y = radius * (0.9 + ring * 0.2), r = wide + (cord * 1.16 - wide) * (ring / 3);
+    sleeve.push([r * 0.93, y], [r, y + radius * 0.03], [r, y + radius * 0.13], [r * 0.93, y + radius * 0.16]);
+  }
+  sleeve.push([cord * 0.9, radius * 1.68]);
+  turned.add(tip, collar, grip, solid(turn(sleeve), plastic(palette.ink, 0.5)));
   turned.rotation.x = Math.PI / 2;
   group.add(turned);
   return group;
 }
 
-const skin = [[180, "#ffc014"], [330, "#fb9f1c"], [500, "#f96a28"], [720, "#fb5726"], [940, "#ff8f63"]] as const;
-/** Mascot colours follow the original drawing from its yellow tip down to its hem. */
-function paintSkin(geometry: BufferGeometry) {
-  const position = geometry.getAttribute("position"), colors: number[] = [], color = new Color(), next = new Color();
-  for (let index = 0; index < position.count; index++) {
-    const y = 560 - position.getY(index);
-    let stop = 0;
-    while (stop < skin.length - 2 && y > skin[stop + 1][0]) stop++;
-    const amount = Math.min(1, Math.max(0, (y - skin[stop][0]) / (skin[stop + 1][0] - skin[stop][0])));
-    color.set(skin[stop][1]).lerp(next.set(skin[stop + 1][1]), amount);
-    colors.push(color.r, color.g, color.b);
+type Paint = (x: number, y: number, edge: number) => Color;
+/** Colours read off the original artwork, by its own pixel rows. */
+function gradient(stops: Array<[number, string]>) {
+  const colors = stops.map(([, color]) => new Color(color));
+  return (y: number) => {
+    let index = 0;
+    while (index < stops.length - 2 && y > stops[index + 1][0]) index++;
+    const share = (y - stops[index][0]) / (stops[index + 1][0] - stops[index][0]);
+    return colors[index].clone().lerp(colors[index + 1], Math.min(1, Math.max(0, share)));
+  };
+}
+const skinRow = gradient([[186, "#fcd52c"], [250, "#fbcc14"], [300, "#fcb014"], [350, "#fc8d1d"], [410, "#fc6a20"], [500, "#fc5516"], [640, "#fb4a18"], [800, "#fb4a1c"], [900, "#fb6030"]]);
+const footRow = gradient([[925, "#fd9a02"], [958, "#fdc102"], [1000, "#fdd640"], [1040, "#fcc905"], [1076, "#faa601"]]);
+const faceRow = gradient([[410, "#fce74c"], [520, "#fde043"], [700, "#fdd31c"], [806, "#ffc804"]]);
+const glow = new Color("#ffc182"), rim = new Color("#f77a2c"), shade = new Color("#ee2a06"), shine = new Color("#fff3bf");
+/** The mascot is drawn as if lit from inside: its outline is paler than its middle, most of all at the hem. */
+const skin: Paint = (_x, y, edge) => {
+  const hem = Math.min(1, Math.max(0, (y - 850) / 85));
+  const color = skinRow(y).lerp(glow, Math.max(0.6 * Math.exp(-Math.pow((edge - 7) / 17, 2)), hem * hem * 0.72));
+  return color.lerp(rim, 0.6 * Math.max(0, 1 - edge / 6));
+};
+/** 1 between two rows, fading out over 60 rows on either side. */
+const within = (y: number, low: number, high: number) => Math.min(1, Math.max(0, Math.min(y - low, high - y) / 60 + 1));
+/** Where an arm grows out of the body there is no outline, and the folder throws a warm shadow. */
+const bodySkin: Paint = (x, y, edge) => skin(x, y, edge + 90 * (x < 627 ? within(y, 570, 700) : within(y, 400, 760)))
+  .lerp(shade, 0.7 * within(y, 806, 812) * within(x, 440, 830) * (y > 800 ? Math.max(0, 1 - (y - 812) / 30) : 1));
+const rightArmSkin: Paint = (x, y, edge) => skin(x, y, edge + (x < 846 + (y - 420) * 0.68 ? Math.max(0, 790 - y) * 0.5 : Math.max(0, 470 - y)));
+const leftArmSkin: Paint = (x, y, edge) => skin(x, y - 85 * (1 - within(x, 340, 900)), edge + Math.max(0, x - 235) * (y > 540 ? 1 : 0));
+/** Mostly its own colour, with only a little of the room's light, like the artwork. */
+function glowing() {
+  const material = new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.6, specularIntensity: 0.4, envMapIntensity: 0.4, clearcoat: 0.08, clearcoatRoughness: 0.35 });
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>",
+      "#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.84; diffuseColor.rgb *= 0.1;");
+  };
+  return material;
+}
+const picture = (x: number, y: number) => new Vector2(x - 627, 560 - y);
+
+/** A soft cushion over an outline: flat in the middle, round at the rim. */
+function cushion(points: Array<[number, number, number]>, middle: [number, number], depth: number, paint: Paint) {
+  const shape = roundedPolygon(points.map(([x, y, r]) => { const spot = picture(x, y); return [spot.x, spot.y, r]; }));
+  shape.curves.forEach((curve) => { curve.arcLengthDivisions = 20; });
+  const around = 180, rings = 34, center = picture(...middle), outline = shape.getSpacedPoints(around).slice(0, around);
+  const position: number[] = [], color: number[] = [], index: number[] = [];
+  for (let ring = 0; ring <= rings; ring++) {
+    const share = Math.sin((ring / rings) * Math.PI / 2);
+    for (const point of outline) {
+      const x = center.x + (point.x - center.x) * share, y = center.y + (point.y - center.y) * share;
+      const edge = Math.min(...outline.map((other) => Math.hypot(other.x - x, other.y - y)));
+      position.push(x, y, depth * (Math.sqrt(Math.max(0, 1 - Math.pow(share, 7))) - 1));
+      const shade = paint(x + 627, 560 - y, edge);
+      color.push(shade.r, shade.g, shade.b);
+    }
+    if (ring) for (let step = 0; step < around; step++) {
+      const a = (ring - 1) * around + step, b = (ring - 1) * around + (step + 1) % around;
+      index.push(a, b, b + around, a, b + around, a + around);
+    }
   }
-  geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  return painted(position, color, index);
+}
+/** An arm: a tube with round ends in one skin, so no joint shows. */
+function limb(points: Vector3[], radii: number[], paint: Paint) {
+  const curve = new CatmullRomCurve3(points), along = 72, around = 28, length = curve.getLength();
+  const position: number[] = [], color: number[] = [], index: number[] = [], front = new Vector3(0, 0, 1);
+  const first = radii[0], last = radii[radii.length - 1];
+  for (let step = 0; step <= along; step++) {
+    const s = -first + (length + first + last) * (0.5 - Math.cos((step / along) * Math.PI) / 2);
+    const u = Math.min(1, Math.max(0, s / length)), way = curve.getTangentAt(u), spot = curve.getPointAt(u);
+    const past = s < 0 ? s : Math.max(0, s - length), at = u * (radii.length - 1), low = Math.min(radii.length - 2, Math.floor(at));
+    const full = radii[low] + (radii[low + 1] - radii[low]) * (at - low);
+    const radius = Math.sqrt(Math.max(0, full * full - past * past));
+    spot.addScaledVector(way, past);
+    const side = new Vector3().crossVectors(way, front).normalize(), up = new Vector3().crossVectors(side, way);
+    for (let turn = 0; turn < around; turn++) {
+      const angle = (turn / around) * Math.PI * 2, lateral = Math.cos(angle) * radius;
+      const point = spot.clone().addScaledVector(side, lateral).addScaledVector(up, Math.sin(angle) * radius);
+      position.push(point.x, point.y, point.z);
+      const shade = paint(point.x + 627, 560 - point.y, full - Math.hypot(lateral, past));
+      color.push(shade.r, shade.g, shade.b);
+      if (step) {
+        const a = (step - 1) * around + turn, b = (step - 1) * around + (turn + 1) % around;
+        index.push(a, b, a + around, b, b + around, a + around);
+      }
+    }
+  }
+  return painted(position, color, index);
+}
+function painted(position: number[], color: number[], index: number[]) {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(position, 3));
+  geometry.setAttribute("color", new Float32BufferAttribute(color, 3));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
   return geometry;
 }
 const at = (x: number, y: number, z = 0) => new Vector3(x - 627, 560 - y, z);
 
 export type NaviModel = { group: Group; arm: Group; hand: Vector3; head: Group };
+/** Picture row where Navi's feet end, and how tall the whole mascot is. */
+export const naviFeet = 560 - 1078, naviTall = 896;
 /** VNG's Navi, traced from its drawing: x and y are that picture's pixels. */
 export function buildNavi(): NaviModel {
-  const group = new Group(), head = new Group();
-  const body = new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.35 });
-  const polygon = (points: Array<[number, number, number]>) =>
-    roundedPolygon(points.map(([x, y, r]) => [x - 627, 560 - y, r]));
-  const torso = solid(paintSkin(slab(polygon([[632, 118, 170], [1030, 948, 90], [222, 948, 90]]), 230, 70, 10)), body);
-  const shoulders = solid(paintSkin(slab(polygon([[632, 128, 165], [1010, 560, 130], [900, 720, 140], [360, 720, 140], [246, 580, 130]]), 210, 70, 10)), body);
-  shoulders.position.z = -6;
-  const limb = (points: Vector3[], radius: number) => {
-    const curve = new CatmullRomCurve3(points), part = new Group();
-    part.add(solid(paintSkin(new TubeGeometry(curve, 32, radius, 20)), body));
-    for (const end of [points[0], points[points.length - 1]]) {
-      const cap = new SphereGeometry(radius, 24, 18);
-      cap.translate(end.x, end.y, end.z);
-      part.add(solid(paintSkin(cap), body));
-    }
-    return part;
-  };
-  const right = limb([at(905, 480, -60), at(1010, 660, -30), at(1105, 850, -10)], 76);
-  const pivot = at(330, 610, -50), arm = new Group();
-  const raised = limb([at(350, 610, -60), at(215, 625, -30), at(168, 540, 0), at(195, 435, 16)], 80);
+  const group = new Group(), head = new Group(), body = glowing();
+  const torso = solid(cushion([[627, 162, 74], [796, 296, 190], [948, 462, 130], [930, 700, 110], [1008, 938, 58], [243, 938, 58], [316, 700, 110], [262, 508, 64], [458, 296, 190]],
+    [627, 640], 120, bodySkin), body);
+  for (const [left, right] of [[341, 626], [629, 912]]) {
+    const inner = left < 500 ? 384 : 629, outer = left < 500 ? 626 : 870;
+    const foot = solid(cushion([[inner, 905, 4], [outer, 905, 4], [outer, 966, 24], [right + 4, 976, 60], [right, 1080, 64], [left, 1080, 64], [left - 4, 976, 60], [inner, 966, 24]],
+      [(left + right) / 2, 1015], 90, (x, y) => footRow(y).lerp(shine, 0.85 * Math.exp(-Math.pow((x - (left + right) / 2) / 62, 2) - Math.pow((y - 1004) / 17, 2)))), body);
+    foot.position.z = -16;
+    group.add(foot);
+  }
+  const right = solid(limb([at(806, 418, -100), at(922, 560, -58), at(1020, 705, -58), at(1100, 854, -58)], [56, 85, 87, 86], rightArmSkin), body);
+  const pivot = at(330, 640, -80), arm = new Group();
+  const raised = solid(limb([at(380, 648, -92), at(276, 648, -84), at(182, 606, -72), at(163, 520, -62), at(190, 442, -56)], [78, 80, 82, 85, 84], leftArmSkin), body);
   raised.position.sub(pivot);
   arm.position.copy(pivot);
   arm.add(raised);
 
-  const face = solid(slab(polygon([[386, 420, 42], [642, 404, 40], [664, 476, 22], [870, 474, 44], [870, 806, 46], [384, 802, 46]]), 34, 10, 5), plastic("#ffdc2b", 0.4));
+  const folder = slab(roundedPolygon(([[386, 420, 42], [642, 404, 40], [664, 476, 22], [870, 474, 44], [870, 806, 46], [384, 802, 46]] as const)
+    .map(([x, y, r]) => [x - 627, 560 - y, r])), 34, 10, 5);
+  const shades = Array.from(folder.getAttribute("position").array).flatMap((value, index) => index % 3 === 1 ? faceRow(560 - value).toArray() : []);
+  folder.setAttribute("color", new Float32BufferAttribute(shades, 3));
+  const face = solid(folder, body);
   face.position.z = 26;
   const flat = (color: string) => new MeshBasicMaterial({ color });
   const ink = plastic("#2a2628", 0.3);
@@ -189,10 +279,10 @@ export function buildNavi(): NaviModel {
     const blush = add(new CircleGeometry(1, 28), new MeshBasicMaterial({ map: softDot("#ff7a1c"), transparent: true, depthWrite: false }), x, y, 28);
     blush.scale.set(56, 36, 1);
   }
-  const mark = new Mesh(new PlaneGeometry(190, 40), new MeshBasicMaterial({ map: wordmark(), transparent: true, depthWrite: false }));
-  mark.position.copy(at(776, 850, 4));
-  group.add(shoulders, torso, right, arm, head, mark);
-  return { group, arm, hand: at(195, 435, 60), head };
+  const mark = new Mesh(new PlaneGeometry(180, 30), new MeshBasicMaterial({ map: wordmark(), transparent: true, depthWrite: false }));
+  mark.position.copy(at(776, 852, 3));
+  group.add(torso, right, arm, head, mark);
+  return { group, arm, hand: at(190, 442, 26), head };
 }
 
 function draw(width: number, height: number, paint: (context: CanvasRenderingContext2D) => void) {
@@ -215,13 +305,16 @@ export function softDot(color: string) {
     context.fillRect(0, 0, 128, 128);
   });
 }
+/** The VNGGAMES lettering, traced from the artwork. */
 function wordmark() {
-  return draw(380, 80, (context) => {
-    context.fillStyle = "#ffffff";
-    context.font = "800 62px Arial, sans-serif";
-    context.textAlign = "center";
-    context.textBaseline = "middle";
-    context.fillText("VNGGAMES", 190, 42, 370);
+  return draw(1440, 240, (context) => {
+    context.translate(-90, -90);
+    context.strokeStyle = "#ffffff";
+    context.lineWidth = 37;
+    context.stroke(new Path2D(`M122 105V300C200 300 238 260 238 190V105 M296 318V124H370Q408 124 408 165V318
+      M593 124H510Q467 124 467 168V255Q467 300 510 300H545Q585 300 585 260V210H516 M769 124H686Q643 124 643 168V255Q643 300 686 300H721Q759 300 759 260V210H690
+      M814 318V185Q814 124 872 124T929 185V318 M814 240H929 M989 318V170Q989 124 1035 124T1086 170V318 M1086 170Q1086 124 1134 124T1182 170V318
+      M1366 124H1290Q1238 124 1238 175V245Q1238 300 1290 300H1450Q1495 300 1495 255T1450 210H1425Q1385 210 1385 167T1425 124H1511 M1238 210H1352`));
   });
 }
 export function buildShadow() {
@@ -230,7 +323,7 @@ export function buildShadow() {
   return mesh;
 }
 
-export type PhoneModel = { group: Group; handset: Group };
+export type PhoneModel = { group: Group; handset: Group; port: Vector3; portWay: Vector3 };
 /** A desk telephone about 420 units wide. */
 export function buildPhone(): PhoneModel {
   const group = new Group(), handset = new Group();
@@ -264,7 +357,14 @@ export function buildPhone(): PhoneModel {
     handset.add(cup, pad);
   }
   handset.position.set(0, 142, -56);
-  group.add(handset);
-  return { group, handset };
+  // The page's long cable ends here, in a socket on the phone's right side.
+  const port = new Vector3(190, 34, -34), portWay = new Vector3(0.66, 1, 0.12).normalize();
+  const socket = solid(new TorusGeometry(27, 9, 14, 32), plastic(palette.ink, 0.3)), mouth = new Mesh(new CircleGeometry(25, 28), ink);
+  for (const part of [socket, mouth]) {
+    part.position.copy(port);
+    part.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), portWay);
+  }
+  group.add(handset, socket, mouth);
+  return { group, handset, port, portWay };
 }
 export const cordMaterial = () => new MeshStandardMaterial({ color: palette.yellow, roughness: 0.36 });

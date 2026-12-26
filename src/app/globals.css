@@ -110,7 +110,7 @@ button.jack::after { content: ""; position: absolute; left: 50%; top: 64%; width
 button.jack:hover::after { box-shadow: inset 0 0 0 4px var(--orange); }
 .jack:focus-visible { outline-offset: -6px; }
 .board-card { margin: 0 clamp(8px, 2cqw, 16px); padding-bottom: clamp(8px, 2cqw, 16px); }
-.board-navi { position: absolute; right: 8%; bottom: calc(100% - 28px); z-index: -2; width: clamp(92px, 26cqw, 320px); height: auto; }
+.board-navi { position: absolute; left: 69%; bottom: 100%; z-index: -2; width: clamp(145px, 38.3cqw, 492px); height: auto; translate: -50% 13%; }
 .plug-grab { position: absolute; left: 0; top: 0; z-index: 2; width: clamp(48px, 9cqw, 100px); aspect-ratio: 1; border-radius: 50%; cursor: grab; touch-action: none; display: none; }
 .plug-grab:active { cursor: grabbing; }
 [data-exchange-ready] .board::before, [data-exchange-ready] .board-navi, [data-exchange-ready] .jack-socket { visibility: hidden; }
@@ -124,7 +124,7 @@ html:not([data-exchange-ready]) .jack[data-on="true"] .jack-socket { border-colo
 /* Home */
 .home { width: 100%; }
 .hero { position: relative; max-width: 1408px; margin: 0 auto; padding: clamp(16px, 2.4vw, 32px) clamp(16px, 4vw, 64px) 96px; }
-.hero h1 { max-width: 66%; min-height: 2.9em; font-size: clamp(44px, 6.5vw, 96px); line-height: 1; padding-bottom: clamp(48px, 5vw, 72px); }
+.hero h1 { max-width: 66%; min-height: 2.9em; font-size: clamp(44px, 6.5vw, 96px); line-height: 1; padding-bottom: clamp(60px, 6.4vw, 92px); }
 .hero h1:lang(vi), :lang(vi) .hero h1 { max-width: 7em; line-height: 1.14; font-size: clamp(38px, 5.4vw, 78px); }
 .ask-form { display: flex; align-items: flex-end; gap: 12px; padding: 12px; border-radius: 28px; background: var(--white); }
 .ask-form textarea { flex: 1; margin: 0; min-height: 88px; border: 0; background: none; font-size: clamp(18px, 1.8vw, 24px); font-weight: 600; resize: none; }
@@ -160,7 +160,7 @@ html:not([data-exchange-ready]) .jack[data-on="true"] .jack-socket { border-colo
 .finale { position: relative; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: clamp(24px, 6vw, 96px); }
 .finale h2 { font-size: clamp(48px, 7vw, 104px); margin-bottom: 24px; }
 .phone { position: relative; width: min(100%, 460px); aspect-ratio: 1.15; margin-inline: auto; }
-.cable-end-lead { right: 24%; top: -70px; }
+.cable-end-lead { right: 40%; top: -40px; }
 .cable-end { left: 50%; top: 58%; }
 
 /* Conversation pages: the board docks on the left, one column of talk on the right. */
@@ -417,11 +417,11 @@ html:not([data-exchange-ready]) .jack[data-on="true"] .jack-socket { border-colo
   .site-tools { justify-content: space-between; }
   .ask-page { grid-template-columns: minmax(0, 760px); gap: 16px; padding-top: 0; }
   .rail, .it-rail { position: static; }
-  .rail { padding-top: 88px; gap: 16px; }
+  .rail { padding-top: 104px; gap: 16px; }
   .ask-main { padding-top: 8px; }
   .it-workspace { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .it-rail { padding: 16px 0 0; }
-  .it-rail:has(.board) { padding-top: 92px; }
+  .it-rail:has(.board) { padding-top: 104px; }
   .it-rail nav { grid-template-columns: 1fr 1fr; }
   .it-rail nav a { background: #dde2e5; font-size: 15px; line-height: 1.25; }
   .it-scope-note { padding-inline: 0; }
@@ -429,14 +429,14 @@ html:not([data-exchange-ready]) .jack[data-on="true"] .jack-socket { border-colo
 @media (max-width: 760px) {
   body { font-size: 16px; }
   .hero { padding-top: 8px; padding-bottom: 72px; }
-  .hero h1, :lang(vi) .hero h1 { max-width: none; min-height: 0; font-size: clamp(38px, 11.4vw, 48px); padding-bottom: 116px; }
+  .hero h1, :lang(vi) .hero h1 { max-width: none; min-height: 0; font-size: clamp(38px, 11.4vw, 48px); padding-bottom: 126px; }
   .ask-form { flex-direction: column; align-items: stretch; border-radius: 16px; }
   .story { padding-top: 32px; gap: 120px; }
   .story-row, .story-row.flip, .finale { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .story-row.flip h2 { order: 0; }
   .story h2 { position: relative; }
   .finale { justify-items: center; text-align: center; }
-  .phone { width: min(78vw, 320px); }
+  .phone { width: min(66vw, 280px); }
   .story-row.flip { padding-left: 0; }
   /* On phones the cable keeps to the right edge, clear of the headings. */
   .story h2 { max-width: 84%; }
@@ -444,7 +444,7 @@ html:not([data-exchange-ready]) .jack[data-on="true"] .jack-socket { border-colo
   .cable-start { left: 92%; top: -100px; }
   .cable-a, .cable-b, .cable-c { left: 84%; }
   .cable-between, .cable-between.left { left: auto; right: 1%; top: 0; }
-  .cable-end-lead { top: -56px; }
+  .cable-end-lead { right: 3%; top: -40px; }
   .it-quick-queues { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding: 4px 16px; }
   .it-quick-queues button { flex: none; }
   .it-request-row { grid-template-columns: minmax(0, 1fr) 20px; gap: 8px 12px; padding: 16px; }

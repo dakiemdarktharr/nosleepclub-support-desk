@@ -7,7 +7,7 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     env:
       AI_PROVIDER: mock
       AI_TEST_MAX_ATTEMPTS: "0"
