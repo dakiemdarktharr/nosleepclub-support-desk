@@ -7,7 +7,7 @@ export const visitedKey = "vng-visited";
 /** First visit only: covers the home page while the 3D board is prepared, for 1.8 to 4 seconds. */
 export function Loader() {
   const pick = usePick();
-  const ready = useSyncExternalStore(exchangeStore.subscribe, () => exchangeStore.get().ready, () => false);
+  const ready = useSyncExternalStore(exchangeStore.subscribe, () => exchangeStore.get().ready || exchangeStore.get().flat, () => false);
   const [state, setState] = useState<"wait" | "leave" | "gone">("wait"), [elapsed, setElapsed] = useState(false);
   useEffect(() => {
     if ("visited" in document.documentElement.dataset) { setState("gone"); return; }

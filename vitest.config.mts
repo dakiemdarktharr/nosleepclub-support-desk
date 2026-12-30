@@ -11,5 +11,6 @@ export default defineConfig({
     // Assertions and the existing per-test timeout remain unchanged.
     maxWorkers: 4,
     include: ["tests/**/*.test.ts"],
+    setupFiles: ["tests/setup-clock.ts"],
   },
 });

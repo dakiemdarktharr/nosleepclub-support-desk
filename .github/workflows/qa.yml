@@ -8,6 +8,17 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # Empty, disposable and reachable only from this runner. It gets synthetic records and ends with the job.
+    services:
+      mongo:
+        image: mongo:8.0
+        ports:
+          - 27028:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     env:
       AI_PROVIDER: mock
       AI_TEST_MAX_ATTEMPTS: "0"
@@ -25,12 +36,35 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: node --test scripts/mongo-smoke-guard.test.mjs scripts/development-report.test.mjs scripts/check-docs.test.mjs scripts/identity-demo-roster.test.mjs scripts/identity-demo-rename.test.mjs
+      - run: node --test scripts/mongo-smoke-guard.test.mjs scripts/development-report.test.mjs scripts/persistence-receipt.test.mjs scripts/knowledge-freshness.test.mjs scripts/check-docs.test.mjs scripts/identity-demo-roster.test.mjs scripts/identity-demo-rename.test.mjs
       - run: npm run check:docs
+      # Reports only; the tests themselves run on a pinned date.
+      - run: npm run check:knowledge
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
-      - run: npm run test:persistence
+      - name: Read records back across app restarts
+        run: npm run test:persistence
+        env:
+          SUPPORT_TEST_MONGO_URI: mongodb://127.0.0.1:27028/
+          SUPPORT_TEST_MONGO_ACK: isolated-local-synthetic
+      # A skipped check exits 0 above, so the claim is decided here from the receipt.
+      - name: Persistence release gate
+        run: npm run check:persistence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: persistence-receipt
+          path: artifacts/persistence-results.json
+          if-no-files-found: warn
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e -- --project=chromium
       - run: npm run test:e2e -- --project=mobile
+      # Mock provider and sample data only; without the trace a timeout cannot be explained afterwards.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-traces
+          path: test-results
+          retention-days: 7
+          if-no-files-found: ignore

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
+import { canDrawStage } from "./gpu";
 import { exchangeStore } from "./store";
 import type { ExchangeScene } from "./scene";
 
@@ -13,6 +14,7 @@ export function ExchangeStage() {
     let active = true;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)");
     async function start() {
+      if (!canDrawStage()) return exchangeStore.set({ flat: true });
       const { ExchangeScene } = await import("./scene");
       if (!active || !canvas.current) return;
       try {
@@ -20,6 +22,7 @@ export function ExchangeStage() {
       } catch (cause) {
         // Without WebGL the flat board and Navi's picture stay in place.
         console.info("3D switchboard unavailable, using the picture instead.", cause);
+        exchangeStore.set({ flat: true });
       }
     }
     void start();
@@ -27,7 +30,7 @@ export function ExchangeStage() {
       active = false;
       scene.current?.dispose();
       scene.current = null;
-      exchangeStore.set({ ready: false });
+      exchangeStore.set({ ready: false, flat: false });
     };
   }, []);
   useEffect(() => { scene.current?.refresh(); }, [pathname]);

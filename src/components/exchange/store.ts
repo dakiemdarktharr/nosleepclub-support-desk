@@ -4,8 +4,9 @@ import type { SupportDivision } from "@/domain/support-divisions";
 export type Line = SupportDivision | "PERSON";
 export const lines: Line[] = ["IT", "COMMERCIAL", "HR", "PERSON"];
 
-type ExchangeState = { line: Line | null; ready: boolean };
-let state: ExchangeState = { line: null, ready: false };
+/** `ready`: the 3D board is drawn. `flat`: it never will be, the picture stays. */
+type ExchangeState = { line: Line | null; ready: boolean; flat: boolean };
+let state: ExchangeState = { line: null, ready: false, flat: false };
 const listeners = new Set<() => void>();
 
 export const exchangeStore = {

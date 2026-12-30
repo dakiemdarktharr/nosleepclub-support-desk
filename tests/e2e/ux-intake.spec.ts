@@ -75,11 +75,11 @@ for (const mode of ["Mô tả vấn đề", "Chọn theo danh mục"]) {
   });
 }
 
-test("tracking accepts uppercase UUIDs and pasted links with a trailing slash", async ({ page, request }) => {
+test("tracking accepts uppercase UUIDs and pasted links with a trailing slash", async ({ page, request, baseURL }) => {
   const response = await request.post("/api/support/requests", { data: { ...employeeIdentity, rawText: "Tôi tắt máy tính lúc về được không?", confirmed: true, idempotencyKey: crypto.randomUUID() } });
   expect(response.ok()).toBe(true);
   const { data: row } = await response.json();
-  for (const value of [row.id.toUpperCase(), `http://127.0.0.1:3227/requests/${row.id.toUpperCase()}/?from=share`]) {
+  for (const value of [row.id.toUpperCase(), `${baseURL}/requests/${row.id.toUpperCase()}/?from=share`]) {
     await page.goto("/track");
     await page.getByLabel("Liên kết hoặc mã yêu cầu").fill("invalid");
     await page.getByRole("button", { name: "Theo dõi", exact: true }).click();

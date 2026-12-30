@@ -11,6 +11,7 @@ AI assistance: Claude thiết kế, viết code và chạy kiểm thử theo yê
 | Cuộn trang chủ | Dây dài thêm khi cuộn xuống và không rút lại khi cuộn lên. |
 | Lần mở đầu tiên | Màn hình chờ 1,8–4 giây rồi tự biến mất; lần sau trong cùng tab không hiện lại. |
 | Giảm chuyển động / không có WebGL | Tổng đài đứng yên, hoặc thay bằng ảnh Navi và khung CSS. Mọi thao tác vẫn dùng được. |
+| Không có card đồ họa | Máy ảo, remote desktop và CI vẽ WebGL bằng CPU, khiến trang đứng vài giây mỗi lần mở. Trang nhận ra trường hợp này (`src/components/exchange/gpu.ts`) và giữ ảnh Navi, không tải three.js. |
 | Ngôn ngữ | Mặc định tiếng Anh, có nút EN/VI. Tiếng Việt vẫn là nguồn; `src/lib/i18n/en.json` tra theo câu gốc. Câu trả lời từ model thật có thể vẫn là tiếng Việt. |
 
 Font chạy trên web là bản rút gọn Latin + tiếng Việt (`*.woff2`) tạo từ hai file TTF gốc trong `src/app/fonts` bằng fontTools; giấy phép OFL giữ nguyên.

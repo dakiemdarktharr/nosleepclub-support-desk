@@ -1,5 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// Another application may already own the default port on a developer machine.
+const port = Number(process.env.SUPPORT_E2E_PORT || 3227);
+const origin = `http://127.0.0.1:${port}`;
+
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: false,
@@ -9,11 +13,11 @@ export default defineConfig({
   retries: 0,
   reporter: [["list"], ["json", { outputFile: "artifacts/e2e-results.json" }]],
   use: {
-    baseURL: "http://127.0.0.1:3227",
+    baseURL: origin,
     // The specs read the Vietnamese wording; visitors get English unless they switch.
     storageState: {
       cookies: [{ name: "vng-lang", value: "vi", domain: "127.0.0.1", path: "/", expires: -1, httpOnly: false, secure: false, sameSite: "Lax" }],
-      origins: [{ origin: "http://127.0.0.1:3227", localStorage: [] }],
+      origins: [{ origin, localStorage: [] }],
     },
     trace: "retain-on-failure",
     // Set to "chrome" to use an installed Chrome instead of the bundled browser.
@@ -25,10 +29,12 @@ export default defineConfig({
   ],
   webServer: {
     command:
-      `node node_modules/next/dist/bin/next ${process.env.SUPPORT_E2E_PRODUCTION === "true" ? "start" : "dev"} --hostname 127.0.0.1 --port 3227`,
-    url: "http://127.0.0.1:3227/api/support/health",
+      `node node_modules/next/dist/bin/next ${process.env.SUPPORT_E2E_PRODUCTION === "true" ? "start" : "dev"} --hostname 127.0.0.1 --port ${port}`,
+    url: `${origin}/api/support/health`,
     reuseExistingServer: false,
     env: {
+      // Same pinned date as the unit tests: an expiring help article must not change a journey overnight.
+      NODE_OPTIONS: "--import=./tests/helpers/server-clock.mjs",
       AI_PROVIDER: "mock",
       AI_TEST_MAX_ATTEMPTS: "0",
       SUPPORT_STORAGE: "memory-demo",
