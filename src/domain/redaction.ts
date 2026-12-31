@@ -27,9 +27,18 @@ const ownSecret = new RegExp(
   String.raw`((?<![\p{L}\p{N}_])(?:${secretLabels}|mk)(?:\s+(?:của (?:tôi|mình|em|tớ)|cua (?:toi|minh|em|to)|mới|moi|cũ|hiện tại|hien tai))+\s*${isSign}${moreSigns}["']?)${pastSigns}` +
   String.raw`(?!${stateNotes}|(?:không|khong)\s+\p{L})(?:[!-+\--:<-~]{4,}(?=[\s,;]|$)|[^\s,;]{8,})`, "giu");
 
-// "Mật khẩu wifi Abc@12345 …": one word names the place and the value follows without a sign.
+// "Mật khẩu wifi phòng họp Abc@12345": a few words name the place and the value follows without a sign.
+// Without a symbol it could also be a product name ("Office365"), so letters and digits alone count only after "wifi".
 const namedSecret = new RegExp(
-  String.raw`((?<![\p{L}\p{N}_])(?:password|passwd|mật khẩu|mat khau|mk)\s+[\p{L}\p{N}_-]{1,24}\s+)(?!https?://|\[REDACTED)(?=[^\s,;]*\d)(?=[^\s,;]*\p{L})(?=[^\s,;]*[!@#$%^&*])[^\s,;]{6,}`, "giu");
+  String.raw`((?<![\p{L}\p{N}_])(?:password|passwd|passcode|pass|pwd|mật khẩu|mat khau|mk)\s+(?:[\p{L}\p{N}_-]{1,24}\s+){1,3}?)(?!https?://|\[REDACTED|[A-Z0-9][A-Z0-9.!#$%&'*+/=?^_\x60{|}~-]*@[A-Z0-9-]+(?:\.[A-Z0-9-]+)+(?=[\s,;]|$))(?=[^\s,;]*\d)(?=[^\s,;]*\p{L})(?:(?=[^\s,;]*[!@#$%^&*])[^\s,;]{6,}|(?<=\bwi-?fi\s+)[^\s,;]{8,})`, "giu");
+
+// Only the tool's own options may stand before its "-u"; after an image or another command it can be a login.
+const dockerOptions = String.raw`(?:[ \t]+(?:(?:--name|--network|--workdir|--volume|--publish|--env|-v|-p|-e|-w)[ \t]+[^\s-]\S*|-[^\s]+)){0,12}`;
+const notLogin = String.raw`(?<=\b(?:docker|podman)[ \t]+(?:run|exec|create)${dockerOptions}[ \t]+(?:-u|--user)(?:[ \t]{1,20}|=))["']?(?:\d{1,6}:\d{1,6}|([\w-]+):\1)(?=[\s"',;]|$)|(?<=\brsync(?:[ \t]+-[^\s]+){0,12}[ \t]+-u[ \t]{1,20})["']?[^\s:"']+:[/~.]`;
+// One word as a shell reads it: quoted and plain parts may follow each other, as in admin:"Sec ret1".
+const shellWord = String.raw`(?:"(?:\\.|[^"\\\n])*"|'[^'\n]*'|\\.|[^\s\\])+`;
+const loginOption = new RegExp(String.raw`(?<=\s(?:-u|--user)(?:[ \t]{1,20}|=))(?!${notLogin})(?=[^\s:]+:\S)${shellWord}`, "g");
+const curlLogin = new RegExp(String.raw`(\bcurl\b(?:[^\n]|\\\r?\n)*?\s(?:-[a-z]{0,8}u|--user)(?:[ \t=]|\\\r?\n){0,20})(?=["']|[^\s:]+:\S)${shellWord}`, "gi");
 
 // Redact before extraction, persistence, audit and response. Never retain the original secret.
 export function redact(text: string): { text: string; markers: string[] } {
@@ -69,7 +78,13 @@ export function redact(text: string): { text: string; markers: string[] } {
   replace(/\bBearer\s+[^\s,;]+/gi, "TOKEN", "Bearer [REDACTED_TOKEN]");
   replace(/(?<=\bAuthorization\s*["']?\s*[:=]\s*["']?)Basic\s+[A-Za-z0-9+/=_-]+/gi, "TOKEN", "Basic [REDACTED_TOKEN]");
   replace(/\bhttps:\/\/hooks\.slack\.com\/[^\s,;]+/gi, "TOKEN", "[REDACTED_TOKEN]");
-  replace(/(?<=\s(?:-u|--user)[ =]["']?)[^\s:"']+:[^\s"']+/g, "CONNECTION_CREDENTIAL", "[REDACTED]");
+  // "-u name:password" is a login. Only a user and group for docker ("1000:1000", "root:root") and a path for rsync are not.
+  replace(loginOption, "CONNECTION_CREDENTIAL", "[REDACTED]");
+  // curl also takes it without a space, after other short options, and in quotes with spaces inside.
+  safe = safe.replace(curlLogin, (_, prefix: string) => {
+    markers.add("CONNECTION_CREDENTIAL");
+    return prefix + "[REDACTED]";
+  });
   replace(
     /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g,
     "TOKEN",

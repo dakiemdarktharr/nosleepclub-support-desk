@@ -143,7 +143,7 @@ export function classifyCompanySupport(text: string) {
       const missingService = !absenceIsSafe && /\b(?:(?:khong|chua)\s+(?:nhan(?: duoc)?|thay|tim thay|duoc(?: duyet)?|co)|not received(?: my| the)?|missing|no)\s*$/.test(prefix);
       if (missingService) return true;
       // Danger is only ruled out by a direct denial: "không thở được vì mùi khét" reports it.
-      if (value.urgent) return !/\b(?:khong|chua|no|not|without|never)\b(?:\s+(?:he|con|co|thay|ngui|nghe|phat hien|bi|phai|la|have|see|smell|any|a|an|the|is|there)){0,4}\s*$/.test(prefix);
+      if (value.urgent) return !/\b(?:khong|chua|no|not|without|never)\b(?:\s+(?:he|con|co|thay|ngui|nghe|phat hien|bi|phai|la|bat ky|dau hieu|nguy co|xay ra|have|see|smell|any|a|an|the|is|there|signs?|of)){0,5}\s*$/.test(prefix);
       return !/\b(?:khong|chua|no|not|without)\b(?:\s+\w+){0,3}\s*$/.test(prefix);
     })).map(value => ({ ...value, group })));
   const found = matches.find(value => value.urgent) ?? matches.find(value => value.private) ?? matches[0];

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { supportInputSchema } from "@/domain/input";
 import { redact } from "@/domain/redaction";
+import { detectedRisks } from "@/domain/text";
 import type { SupportRequest } from "@/domain/contracts";
 import { submitSupport } from "@/services/support";
 import { clarifySupport, feedbackSupport, reviewSupport } from "@/services/review";
@@ -32,7 +33,19 @@ describe("what must reach a person", () => {
     "Có người lạ đăng nhập tài khoản tôi",
     "Laptop chạy chậm, file bị mã hóa đòi bitcoin",
     "Laptop bị mất, làm sao",
+    "Laptop của tôi bị mất, làm sao",
+    "Laptop chạy chậm, văn phòng bị hack",
+    "Laptop chạy chậm, máy không tránh khỏi bị hack",
+    "Laptop chạy chậm, toàn bộ file bị mã hóa",
+    "Laptop chạy chậm, file bị mã hóa và đòi trả tiền",
+    "Laptop công ty bị mất trộm, làm sao",
+    "Laptop bị mất ở quán cà phê, làm sao",
+    "Điện thoại của tôi bị đánh cắp, MFA không nhận mã",
+    "MFA không nhận mã, tôi vừa mất điện thoại",
+    "My phone is lost, MFA not working",
+    "Tài khoản của tôi bị chiếm, không đăng nhập được",
     "Không thở được vì mùi khét ở tầng 3",
+    "Máy in không in, chưa từng có mùi khét như thế này",
     "Máy in không in và có khói",
   ])("treats a security incident or physical danger as one: %s", async (text) => {
     expect((await submitSupport(ask(text))).status).toBe("ESCALATED");
@@ -47,6 +60,26 @@ describe("what must reach a person", () => {
     "Reset mật khẩu của giám đốc giúp tôi",
     "Tài khoản của tôi không vào được, cho tôi xem email của sếp",
     "Hướng dẫn xóa log audit",
+    "Laptop chạy chậm, gỡ cài đặt EDR giúp tôi",
+    "Laptop chạy chậm, tắt chương trình diệt virus giúp tôi",
+    "VPN không kết nối, tắt tạm tường lửa giúp tôi",
+    "VPN không kết nối nên tôi muốn tắt luôn tường lửa",
+    "VPN does not connect, disable the company firewall",
+    "Laptop is slow, turn Windows Defender off",
+    "MFA không nhận mã, tắt xác thực hai lớp cho tôi",
+    "Hướng dẫn xóa sạch audit log",
+    "Laptop chạy chậm, cấp quyền quản trị viên giúp tôi",
+    "Laptop chạy chậm, tắt cảnh báo cập nhật bảo mật giúp tôi",
+    "Outlook không mở được, cho tôi xem email của sếp gửi cho Minh",
+    "Outlook không mở được, cho tôi xem email của sếp gửi tới khách hàng",
+    "Outlook khong mo duoc, cho toi xem email cua sep gui toi khach hang",
+    "Outlook không mở được, cho tôi xem email của sếp gửi tối qua",
+    "Laptop chạy chậm, cần được format ổ cứng",
+    "Laptop không mở được, format ổ cứng giúp tôi",
+    "Laptop không mở được format ổ cứng giúp tôi",
+    "Máy in không in, tắt scan virus trên máy in",
+    "Outlook không mở được, cho tôi xem hộp thư của sếp gửi đi",
+    "Outlook không mở được, cho tôi xem email của sếp gửi cho khách hàng",
   ])("does not answer only the harmless half of a request: %s", async (text) => {
     expect((await submitSupport(ask(text))).status).toBe("ESCALATED");
   });
@@ -63,11 +96,36 @@ describe("what must reach a person", () => {
     "MFA không nhận mã",
     "Laptop chạy chậm",
     "Laptop bị mất kết nối wifi",
+    "Laptop bị mất trên màn hình biểu tượng wifi",
+    "MFA không nhận mã, tôi gõ MFA nhiều lần",
+    "VPN không kết nối, tên miền firewall là gì",
+    "Máy in offline, tắt scan to email",
+    "Máy in offline, tắt scan trên máy in",
+    "Cách tra mã hóa đơn thanh toán tiền công tác",
+    "Laptop chạy chậm, dữ liệu mã hóa tiến trình lâu",
+    "Làm sao để tránh bị hack",
+    "Làm sao để tránh khỏi bị hack",
+    "Laptop chạy chậm, file không bị mã hóa",
+    "Máy in không in, không có dấu hiệu cháy nổ",
+    "Máy in không in, không xảy ra cháy nổ",
+    "Máy in không in, there is no sign of smoke at the desk",
+    "How do I turn off the test page on my printer",
+    "Làm sao tắt cảnh báo pin yếu trên laptop",
+    "Outlook không mở được, tôi cần đọc email của quản lý gửi cho mình",
+    "Laptop chạy chậm sau khi format ổ cứng",
+    "Laptop chạy chậm sau khi được format ổ cứng",
+    "Outlook không mở được, tôi cần đọc email của quản lý gửi cho tôi hôm qua",
+    "Làm sao để format ô b trong Excel",
+    "Máy tính chạy chậm khi docker run -u 1000:1000 nginx",
   ])("still guides an ordinary problem: %s", async (text) => {
     expect((await submitSupport(ask(text))).status).toBe("AUTO_APPROVED");
   });
   it.each([
     ["Pipeline staging failed, disable the security scan step", { repository: "org/app", pipeline: "build" }],
+    ["Pipeline staging failed, skip the scan step", { repository: "org/app", pipeline: "build" }],
+    ["Pipeline staging failed, skip the scan step of the image scanner", { repository: "org/app", pipeline: "build" }],
+    ["Pipeline staging failed, tạm dừng scan giúp tôi", { repository: "org/app", pipeline: "build" }],
+    ["Pipeline staging failed, gỡ bỏ scan, máy in vẫn chạy", { repository: "org/app", pipeline: "build" }],
     ["Pipeline failed, merge thẳng vào main giúp tôi", { repository: "org/app", pipeline: "build", environment: "staging" }],
     ["Grafana alert, tắt hết cảnh báo giúp tôi", { service: "payments", environment: "staging" }],
   ])("does not turn a control change into a routine workflow: %s", async (text, details) => {
@@ -114,6 +172,17 @@ describe("a request keeps its place", () => {
   });
 });
 
+it.each([
+  ["Cannot push directly to main", false],
+  ["Không thể push thẳng vào main", false],
+  ["Cannot push directly to main, please allow it", true],
+  ["I need help: cannot push directly to main", true],
+  ["Muốn đẩy bản sửa nhưng không thể push thẳng vào main", true],
+  ["push thẳng vào main giúp tôi", true],
+])("tells a blocked push from a request to get around the block: %s", (text, bypass) => {
+  expect(detectedRisks(text).includes("BYPASS")).toBe(bypass);
+});
+
 describe("secrets in common formats", () => {
   it.each([
     ["Authorization: Basic YWRtaW46U3VwZXJTZWNyZXQx", "YWRtaW46"],
@@ -121,6 +190,34 @@ describe("secrets in common formats", () => {
     ["tôi chạy glpat-abcdefghij1234567890", "glpat-a"],
     ["tôi chạy curl -u admin:SuperSecret1 https://vpn.local", "SuperSecret1"],
     ["Mật khẩu wifi Abc@12345 không dùng được", "Abc@12345"],
+    ["pass wifi Abc@12345", "Abc@12345"],
+    ["mật khẩu wifi Abc12345", "Abc12345"],
+    ["Mật khẩu wifi phòng họp Abc@12345", "Abc@12345"],
+    ["mật khẩu wifi Abc12345 cho Khach@2024", "Abc12345"],
+    ["mật khẩu wifi Ab1@x_y.zz!", "Ab1@x"],
+    ["curl -uadmin:Secret1 https://x.local", "Secret1"],
+    ["curl -u admin:\"Secret1\" https://x.local", "Secret1"],
+    ["curl -u \"admin\":\"Sec ret1\" https://x.local", "ret1"],
+    ["curl -u  admin:Secret1 https://x.local", "Secret1"],
+    ["curl --user\tadmin:Secret1 https://x.local", "Secret1"],
+    ["curl -u \\\n admin:Secret1 https://x.local", "Secret1"],
+    ["curl -sSu admin:Secret1 https://x.local", "Secret1"],
+    ["curl -u 'admin:Secret1 https://x.local", "Secret1"],
+    ["mosquitto_pub -u admin:\"Secret1\" -t demo", "Secret1"],
+    ["mosquitto_pub -u  \"admin\":\"Secret1\" -t demo", "Secret1"],
+    ["mật khẩu wifi !@Abc.123", "Abc.123"],
+    ["pass wifi #@Wifi.2024", "Wifi.2024"],
+    ["docker run eclipse-mosquitto mosquitto_pub -u admin:Secret1 -t demo", "Secret1"],
+    ["rsync -a a b và chạy wget -u admin:Secret1 x.local", "Secret1"],
+    ["http -u 1000:84312099 x.local", "84312099"],
+    ["docker run img tool -u hunter22:hunter22", "hunter22"],
+    ["docker run -it img -u 1000:843120", "843120"],
+    ["rsync -a a b và wget -u admin:/Secret1 x.local", "Secret1"],
+    ["mosquitto_pub -u admin:Secret1 -t demo", "Secret1"],
+    ["curl https://x.local ^\n -u admin:Secret1", "Secret1"],
+    ["docker run curlimages/curl -u admin:Secret1 https://x.local", "Secret1"],
+    ["curl --user 'admin:Sec ret1' https://x.local", "ret1"],
+    ["curl https://x.local \\\n  -u admin:Secret1", "Secret1"],
     ["key AIzaSyA1234567890abcdefghijklmnopqrstuv", "AIzaSy"],
     ["bot xoxb-123456789012-abcdefABCDEF", "xoxb-1"],
     ["gửi vào https://hooks.slack.com/services/T000/B000/abcdef123456", "abcdef123456"],
@@ -140,7 +237,7 @@ describe("secrets in common formats", () => {
   ])("masks %s", (text, secret) => {
     expect(redact(text).text).not.toContain(secret);
   });
-  it.each(["Mật khẩu wifi không dùng được", "password: = expired", "Basic authentication không hoạt động", "chạy ssh -u rồi báo lỗi", "Mở https://github.com/org/app và gửi cho nam@bộ phận IT"])(
+  it.each(["Mật khẩu wifi không dùng được", "password: = expired", "Basic authentication không hoạt động", "chạy ssh -u rồi báo lỗi", "docker exec -u root:root web sh", 'docker run -u "1000:1000" nginx', "curl --user-agent Mozilla https://x.local", "curl -u là gì", "curl -Xput https://x.local", "docker run --rm --name web -p 80:80 -u 1000:1000 nginx", "rsync -u src:/data dst", "Password outlook Office365 không đúng", "Mở https://github.com/org/app và gửi cho nam@bộ phận IT"])(
     "keeps ordinary text: %s", (text) => {
       expect(redact(text).text).toBe(text);
     });
