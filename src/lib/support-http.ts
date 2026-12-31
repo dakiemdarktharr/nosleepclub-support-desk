@@ -5,7 +5,8 @@ import { supportInputSchema } from "@/domain/input";
 import { employeeIdentityError } from "@/domain/employee-identity";
 import { safeInput } from "@/domain/text";
 import { validateVerificationInput } from "@/services/verification";
-import { requireIdentitySession, sessionToken } from "./identity-auth";
+import { sessionToken } from "./identity-auth";
+import { intakeSession } from "./intake-session";
 import { dataScope } from "./data-scope";
 import { clientKey } from "./client-key";
 
@@ -99,7 +100,7 @@ export async function requireEmployeeIdentity(value: unknown, request?: Request)
     return input;
   }
   if (request && sessionToken(request)) {
-    const { employee } = await requireIdentitySession(request);
+    const { employee } = await intakeSession(request);
     if (input.fields.employeeId?.trim().toLowerCase() !== employee.id)
       throw new SupportError("IDENTITY_MISMATCH", "ID trong yêu cầu khác phiên hiện tại. Tải lại hoặc đăng xuất để dùng demo.", 403);
     input.fields.employeeId = employee.id;

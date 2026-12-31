@@ -26,7 +26,7 @@ import { reserveDailyModelCall, resetModelBudgetForTest } from "@/lib/model-budg
 import { demoCookie, demoCookiePattern, newDemoToken } from "@/lib/demo-cookie";
 
 // Unlike the workflow suites, this one keeps the real access layer.
-const fake = vi.hoisted(() => ({ rows: {} as Record<string, Record<string, unknown>[]>, down: false }));
+const fake = vi.hoisted(() => ({ rows: {} as Record<string, Record<string, unknown>[]>, down: false, reads: [] as string[] }));
 vi.mock("@/lib/identity-store", () => {
   const match = (row: Record<string, unknown>, query: Record<string, unknown>) =>
     Object.entries(query).every(([key, value]) =>
@@ -36,7 +36,7 @@ vi.mock("@/lib/identity-store", () => {
   const db = { collection: (name: string) => {
     const rows = fake.rows[name] ??= [];
     return {
-      findOne: async (query: Record<string, unknown>) => structuredClone(rows.find((row) => match(row, query)) ?? null),
+      findOne: async (query: Record<string, unknown>) => { fake.reads.push(name); return structuredClone(rows.find((row) => match(row, query)) ?? null); },
       insertOne: async (row: Record<string, unknown>) => { rows.push(structuredClone(row)); return { acknowledged: true }; },
       findOneAndUpdate: async (query: Record<string, unknown>, update: Record<string, Record<string, unknown>>) => {
         let row = rows.find((item) => match(item, query));
@@ -255,6 +255,15 @@ describe("signed-in access to stored tickets", () => {
     for (const who of [jar, owner]) {
       expect((await detail(http(who, `/api/support/requests/${id}`), at(id))).status).toBe(503);
     }
+  });
+
+  it("reads the session of one request once, and of the next request again", async () => {
+    const owner = await signedIn("alphanv");
+    fake.reads = [];
+    await data(await submit(http(owner, "/api/support/requests", ticket("alphanv"))));
+    expect(fake.reads).toEqual(["identity_sessions", "identity_employees"]);
+    fake.rows.identity_sessions = [];
+    expect((await submit(http(owner, "/api/support/requests", ticket("alphanv")))).status).toBe(401);
   });
 
   it("does not let an employee queue reviewer actions or see the queue", async () => {

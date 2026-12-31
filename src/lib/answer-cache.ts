@@ -1,5 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import { indexOnce } from "./index-once";
 import { normalize } from "@/domain/text";
 import { knowledgeSeed } from "@/domain/knowledge";
 import { POLICY_VERSION } from "@/domain/policy-source";
@@ -116,10 +117,8 @@ export async function withAnswerCache<T>(
       const collection = cacheCollection(scope);
       if (collection) {
         // Mongo TTL requires a Date, kept separately from signed ISO strings.
-        await collection.createIndex(
-          { deleteAt: 1 },
-          { expireAfterSeconds: 0 },
-        );
+        await indexOnce(stores[scope].collection, () =>
+          collection.createIndex({ deleteAt: 1 }, { expireAfterSeconds: 0 }));
         await collection.updateOne(
           { _id: key },
           { $set: { ...saved, deleteAt: new Date(raw.expiresAt) } },
