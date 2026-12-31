@@ -151,6 +151,12 @@ test("the first visit shows a short loading screen once, and no tour opens by it
   expect(Math.max(...gaps)).toBeLessThan(0);
   await expect(visitor.locator(".loader")).toHaveCount(0, { timeout: 6000 });
   await visitor.getByLabel("Bạn đang gặp vấn đề gì?").click();
+  // Going away and back inside the app is still the same visit.
+  await openFromMenu(visitor, "Bàn hỗ trợ");
+  await expect(visitor.getByRole("heading", { name: "Tiếp nhận hỗ trợ", exact: true })).toBeVisible();
+  await visitor.goBack();
+  await expect(visitor.getByLabel("Bạn đang gặp vấn đề gì?")).toBeVisible();
+  await expect(visitor.locator(".loader")).toHaveCount(0, { timeout: 1000 });
   await visitor.reload();
   await expect(visitor.getByLabel("Bạn đang gặp vấn đề gì?")).toBeVisible();
   await expect(visitor.locator(".loader")).toBeHidden();
