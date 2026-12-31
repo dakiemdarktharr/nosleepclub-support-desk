@@ -1,1 +1,1 @@
-export { default } from "../workspace/page";
+export { default, generateMetadata } from "../workspace/page";

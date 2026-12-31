@@ -111,6 +111,8 @@ export function ReviewDetail({
   const [drafting, setDrafting] = useState(false);
   const [draftError, setDraftError] = useState("");
   const draftSequence = useRef(0);
+  const written = useRef(reason);
+  written.current = reason;
   useEffect(() => {
     setInformation(null); setDrafting(false); setDraftError("");
     const sequence = draftSequence;
@@ -126,7 +128,10 @@ export function ReviewDetail({
     try {
       const draft = await browserApi<InformationDraft>(`/api/review/${request.id}/information`, { version: request.version });
       if (current !== draftSequence.current) return;
-      setReason(draft.text); setInformation(draft);
+      const question = t(draft.text), message = written.current.trimEnd();
+      const text = !message || message.includes(question) ? message || question : `${message}\n\n${question}`;
+      if (text.length > REVIEW_MESSAGE_MAX_LENGTH) { setDraftError("Tin nhắn đã dài, chưa thêm được câu hỏi gợi ý. Rút gọn rồi thử lại."); return; }
+      setReason(text); setInformation(draft);
     } catch (cause) {
       if (current === draftSequence.current) setDraftError((cause as Error).message);
     } finally { if (current === draftSequence.current) setDrafting(false); }

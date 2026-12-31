@@ -1,7 +1,7 @@
 "use client";
 import { useT } from "@/lib/i18n";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { type IdentityApplication, type IdentityAudit, environments, operations, resources, scopeKey, scopeRisk } from "@/domain/identity";
 import { identityApi, identityStatus, ScopeList } from "./identity-ui";
 import { Alert, Button } from "./ui";
@@ -38,7 +38,12 @@ export function IdentityReview() {
   const [page, setPage] = useState(1); const [auditPage, setAuditPage] = useState(1);
   const [more, setMore] = useState(false); const [moreAudit, setMoreAudit] = useState(false);
   const [notice, setNotice] = useState("");
-  const load = useCallback(async (nextPage: number, nextFilter: string, nextAuditPage: number) => { setBusy(true); setRows([]); setAudit([]); setError(""); setPage(nextPage); setFilter(nextFilter); setAuditPage(nextAuditPage); try { const [applications, events] = await Promise.all([identityApi<{ items: IdentityApplication[]; hasMore: boolean }>(`review?page=${nextPage}&status=${nextFilter}`), identityApi<{ items: IdentityAudit[]; hasMore: boolean }>(`audit?page=${nextAuditPage}`)]); setRows(applications.items); setAudit(events.items); setMore(applications.hasMore); setMoreAudit(events.hasMore); } catch (cause) { setError((cause as Error).message); } finally { setBusy(false); } }, []);
+  const shownList = useRef("");
+  const load = useCallback(async (nextPage: number, nextFilter: string, nextAuditPage: number) => { setBusy(true);
+    // Reloading the same list keeps its cards, and with them the reasons being written on the others.
+    if (shownList.current !== `${nextPage} ${nextFilter}`) setRows([]);
+    shownList.current = `${nextPage} ${nextFilter}`;
+    setAudit([]); setError(""); setPage(nextPage); setFilter(nextFilter); setAuditPage(nextAuditPage); try { const [applications, events] = await Promise.all([identityApi<{ items: IdentityApplication[]; hasMore: boolean }>(`review?page=${nextPage}&status=${nextFilter}`), identityApi<{ items: IdentityAudit[]; hasMore: boolean }>(`audit?page=${nextAuditPage}`)]); setRows(applications.items); setAudit(events.items); setMore(applications.hasMore); setMoreAudit(events.hasMore); } catch (cause) { setError((cause as Error).message); } finally { setBusy(false); } }, []);
   useEffect(() => { void load(1, "pending", 1); }, [load]);
   const visible = rows.filter((row) => filter === "all" || ["PENDING", "ID_CONFLICT"].includes(row.status));
   return <StaffWorkspace active="identity"><main className="identity-review"><div className="identity-review-heading"><div><h1>{t("Cấp ID nhân viên")}</h1><p>{t("Duyệt nhân sự, profile và phạm vi; mọi quyết định được ghi audit cùng giao dịch.")}</p></div><Button variant="secondary" disabled={busy} onClick={() => void load(page, filter, auditPage)}>{t(busy ? "Đang tải…" : "Tải lại danh sách")}</Button></div>

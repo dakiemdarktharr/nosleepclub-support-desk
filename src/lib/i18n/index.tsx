@@ -1,10 +1,12 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import { languageCookie } from "./language";
 import { knownEnglish, toEnglish } from "./translate";
 
+export { languageCookie };
 export type Lang = "en" | "vi";
-export const languageCookie = "vng-lang";
 
 /** `exact` is for text people wrote: only known sample sentences change, never parts of it. */
 export type Translate = { <T>(value: T): T; exact(value: string): string; locale: string };
@@ -20,7 +22,7 @@ function translator(lang: Lang): Translate {
 const LanguageContext = createContext<LanguageValue>({ lang: "vi", setLang: () => undefined, t: translator("vi") });
 
 export function LanguageProvider({ initial, children }: { initial: Lang; children: ReactNode }) {
-  const [lang, setLang] = useState(initial);
+  const [lang, setLang] = useState(initial), router = useRouter();
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
@@ -31,9 +33,10 @@ export function LanguageProvider({ initial, children }: { initial: Lang; childre
       setLang(next) {
         document.cookie = `${languageCookie}=${next}; path=/; max-age=31536000; samesite=lax`;
         setLang(next);
+        router.refresh(); // page titles come from the server
       },
     }),
-    [lang],
+    [lang, router],
   );
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }

@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePick } from "@/lib/i18n";
 import { saveAskDraft } from "@/lib/ask-draft";
 import { ExchangeBoard } from "./exchange/exchange-board";
@@ -21,6 +21,14 @@ export function HomePage() {
   const pick = usePick(), router = useRouter();
   const [text, setText] = useState(""), [picked, setPicked] = useState<Line | null>(null);
   const [verdict, setVerdict] = useState<boolean | null>(null);
+  const [ready, setReady] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    // Keep what was typed before the page's scripts ran.
+    const early = box.current?.value;
+    if (early) setText(early);
+    setReady(true);
+  }, []);
   const line = useMemo(() => picked ?? lineForText(text), [picked, text]);
 
   function choose(next: Line) {
@@ -40,7 +48,7 @@ export function HomePage() {
             router.push("/guest?newSession=1");
           }}>
             <label htmlFor="ask" className="sr-only">{pick("What's the problem?", "Bạn đang gặp vấn đề gì?")}</label>
-            <textarea id="ask" rows={2} maxLength={6000} value={text}
+            <textarea id="ask" ref={box} rows={2} maxLength={6000} value={text}
               placeholder={pick("What's the problem?", "Bạn đang gặp vấn đề gì?")}
               onChange={(event) => { setText(event.target.value); setPicked(null); }}
               onKeyDown={(event) => {
@@ -49,7 +57,7 @@ export function HomePage() {
                   event.currentTarget.form?.requestSubmit();
                 }
               }} />
-            <button type="submit" className="button dark large">{pick("Ask Navi", "Hỏi Navi")}</button>
+            <button type="submit" className="button dark large" disabled={!ready}>{pick("Ask Navi", "Hỏi Navi")}</button>
           </form>
         </ExchangeBoard>
       </section>

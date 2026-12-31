@@ -7,13 +7,10 @@ import { useRouter } from "next/navigation";
 import { applicationInputSchema, environments, operations, resources, scopeKey, scopeRisk, scopeSchema, type JobProfile, type Scope } from "@/domain/identity";
 import { Alert, Button } from "./ui";
 import { RailPage } from "./rail-page";
-import { BrowserApiError } from "@/lib/browser-api";
+import { browserApi, BrowserApiError } from "@/lib/browser-api";
 
-export async function identityApi<T>(path: string, body?: unknown, headers?: HeadersInit): Promise<T> {
-  const response = await fetch(`/api/identity/${path}`, { method: body === undefined ? "GET" : "POST", cache: "no-store", headers: { "content-type": "application/json", ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-  const result = await response.json();
-  if (!response.ok || !result.success) throw new BrowserApiError(result.error?.message || "Chưa kết nối được hệ thống ID. Thử lại sau.", result.error?.code);
-  return result.data as T;
+export function identityApi<T>(path: string, body?: unknown, headers?: Record<string, string>): Promise<T> {
+  return browserApi<T>(`/api/identity/${path}`, body, headers);
 }
 export const identityStatus = { PENDING: "Chờ quản trị viên duyệt", ID_CONFLICT: "Quản trị viên đang xử lý trùng ID", APPROVED: "Đã cấp ID", REJECTED: "Quản trị viên đã từ chối" };
 export function ScopeList({ scopes }: { scopes: Scope[] }) {

@@ -5,6 +5,8 @@ import dictionary from "./en.json";
 // A Map, so typed text such as "constructor" can never reach an object's built-in properties.
 const english = new Map<string, string>(Object.entries(dictionary));
 const vietnamese = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i;
+// Field names are written in lower case inside a sentence: "bổ sung hệ thống, môi trường".
+const lowerCase = new Map([...english].map(([key, value]) => [key.toLowerCase(), value]));
 const cache = new Map<string, string>();
 type Pattern = { pieces: string[]; slots: number[]; english: string };
 let patterns: Pattern[] | undefined;
@@ -40,6 +42,8 @@ function lookup(text: string): string {
   const exact = english.get(text);
   if (exact !== undefined) return exact;
   if (!vietnamese.test(text)) return text;
+  const label = text === text.toLowerCase() ? lowerCase.get(text) : undefined;
+  if (label !== undefined) return /^[A-Z][a-z]/.test(label) ? label[0].toLowerCase() + label.slice(1) : label;
   for (const pattern of compiledPatterns()) {
     const values = matchPattern(pattern, text);
     if (values)

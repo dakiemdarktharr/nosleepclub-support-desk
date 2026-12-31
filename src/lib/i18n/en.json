@@ -1688,6 +1688,7 @@
   "Bạn vui lòng trao đổi chi tiết qua kênh nội bộ đã xác minh của {0}; không gửi hồ sơ cá nhân hoặc thông tin thanh toán tại đây nhé.": "Please share the details with {0} through a verified internal channel. Don't send personal records or payment details here.",
   "mã lỗi hoặc thông báo lỗi": "the error code or message",
   "kết quả sau khi thử hướng dẫn gần nhất": "what happened after the last steps",
+  "Tin nhắn đã dài, chưa thêm được câu hỏi gợi ý. Rút gọn rồi thử lại.": "Your message is long, so the suggested question wasn't added. Shorten it and try again.",
   "Bạn giúp mình bổ sung {0} để kiểm tra đúng nguyên nhân nhé.": "Please send {0}, so we can find the right cause.",
   "Hồ sơ vừa thay đổi. Tải lại để soạn đúng nội dung.": "The record just changed. Reload to write the right message.",
   "Hồ sơ đã đổi. Tải lại để tóm tắt nội dung mới.": "The record changed. Reload to summarise the new text.",

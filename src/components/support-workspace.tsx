@@ -2,7 +2,7 @@
 import { usePick, useT } from "@/lib/i18n";
 import { incidentTopic } from "@/domain/shared-support";
 import { companyServiceGroups, isCompanyService } from "@/domain/company-support";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { GuestRequestHistory } from "./guest-request-history";
 import { rememberGuestRequest } from "@/lib/guest-request-history";
@@ -39,7 +39,7 @@ import { accountHeader, browserApi, BrowserApiError } from "@/lib/browser-api";
 import { Alert, Button, Spinner, Textarea } from "@/components/ui";
 import { ExchangeBoard } from "@/components/exchange/exchange-board";
 import { lineForDecision, lineForText } from "@/components/exchange/route-line";
-import { takeAskDraft } from "@/lib/ask-draft";
+import { saveAskDraft, takeAskDraft } from "@/lib/ask-draft";
 import { SupportResult } from "@/components/support-result";
 import { SupportField } from "@/components/support-field";
 import { AssistanceHistory } from "@/components/support-history";
@@ -67,6 +67,10 @@ const familiar: ServiceGroup[] = [
   "ACCOUNT_ACCESS",
   "SOFTWARE_LICENSE",
 ];
+/** Another topic needs other facts, but who is asking and where the incident is stay the same. */
+function factsForAnyTopic(fields: Record<string, string>) {
+  return { ...employeeIdentityOnly(fields), ...(fields.incidentSite ? { incidentSite: fields.incidentSite } : {}) };
+}
 export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
   const t = useT(), pick = usePick();
   const router = useRouter();
@@ -74,6 +78,10 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
   const [sessionChecked, setSessionChecked] = useState(guest);
   const [sessionEnded, setSessionEnded] = useState(false);
   const signedIn = account !== null;
+  // Until the page's scripts run, the form could only reload the page and lose the text.
+  const [ready, setReady] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null), description = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => setReady(true), []);
   useEffect(() => {
     if (guest || signedIn) return;
     let active = true;
@@ -111,6 +119,9 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
       const draft = newSession ? takeAskDraft() : "";
       setInput(current => ({ ...current, guestDepartment, ...(draft ? { rawText: draft } : {}) }));
       if (draft) setAutoCheck(true);
+    } else {
+      const draft = takeAskDraft();
+      if (draft) setInput(current => ({ ...current, rawText: draft }));
     }
   }, [guest]);
   // A question typed on the home page goes straight to its answer.
@@ -120,6 +131,13 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
     void analyze();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per carried question
   }, [autoCheck, input.rawText, input.guestDepartment]);
+  // The form and its answer replace each other, so keyboard focus moves along with them.
+  const shown = useRef(false);
+  useEffect(() => {
+    if (preview) heading.current?.focus();
+    else if (shown.current) description.current?.focus();
+    shown.current = preview !== null;
+  }, [preview]);
   function edit(next: Partial<SupportInput>) {
     setInput((current) => ({ ...current, ...next, previewId: undefined }));
     setPreview(null);
@@ -220,12 +238,12 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
       <aside className="rail" data-exchange-sticky="">
         <ExchangeBoard line={line} sticky />
         {sessionChecked && !account && <p className="rail-note">
-          <strong>{t("Dữ liệu mẫu:")}</strong>{t(" yêu cầu gửi ở đây chỉ để dùng thử, nhân viên hỗ trợ thật không nhận được. Đừng nhập thông tin thật. ")}<Link href="/login">{t("Đăng nhập")}</Link>{t(" để gửi yêu cầu thật.")}</p>}
+          <strong>{t("Dữ liệu mẫu:")}</strong>{t(" yêu cầu gửi ở đây chỉ để dùng thử, nhân viên hỗ trợ thật không nhận được. Đừng nhập thông tin thật. ")}<Link href="/login" onClick={() => { if (!guest && input.rawText.trim()) saveAskDraft(input.rawText); }}>{t("Đăng nhập")}</Link>{t(" để gửi yêu cầu thật.")}</p>}
         {account && <p className="rail-note">ID {account.id}{t(" · Truy cập demo, chưa xác minh danh tính. ")}<button type="button" className="text-link" onClick={async () => { try { await identityApi("logout", {}); setAccount(null); edit({ fields: { ...input.fields, employeeId: "" } }); } catch (cause) { setError((cause as Error).message); } }}>{t("Đăng xuất")}</button></p>}
         {guest && !preview && <GuestRequestHistory />}
       </aside>
       <div className="ask-main">
-      <h1>{preview ? pick("Navi found this", "Navi tìm thấy") : t("Tôi cần hỗ trợ")}</h1>
+      <h1 ref={heading} tabIndex={-1}>{preview ? pick("Navi found this", "Navi tìm thấy") : t("Tôi cần hỗ trợ")}</h1>
         <form
           noValidate
           onSubmit={(event) => {
@@ -234,12 +252,13 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
           }}
         >
           <fieldset
-            disabled={busy || !!preview}
+            disabled={!ready || busy || !!preview}
             className="intake-fields"
             hidden={!!preview}
           >
             <label>{t("Mô tả yêu cầu")} {input.mode === "structured" && t("(không bắt buộc)")}
               <Textarea
+                ref={description}
                 aria-label={t("Mô tả yêu cầu")}
                 data-guide="sender-description"
                 rows={4}
@@ -264,7 +283,7 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
                     if (mode !== input.mode)
                       edit({
                         mode,
-                        fields: employeeIdentityOnly(input.fields),
+                        fields: factsForAnyTopic(input.fields),
                         requestKind: undefined,
                       });
                   }}
@@ -280,7 +299,7 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
                 onChange={(event) =>
                   edit({
                     serviceGroup: event.target.value as ServiceGroup,
-                    fields: employeeIdentityOnly(input.fields),
+                    fields: factsForAnyTopic(input.fields),
                     requestKind: undefined,
                   })
                 }
@@ -318,7 +337,7 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
                     onChange={(event) =>
                       edit({
                         fields: {
-                          ...employeeIdentityOnly(input.fields),
+                          ...factsForAnyTopic(input.fields),
                           intentLabel: event.target.value,
                         },
                       })
@@ -414,7 +433,7 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
             {preview && <Button type="button" variant="secondary" disabled={busy} onClick={() => edit({ confirmed: false })}>
               {t(isConversation ? "Hỏi câu khác" : "Quay lại sửa")}
             </Button>}
-            <Button type="submit" className="large" disabled={busy} data-guide={preview ? "sender-confirm" : "sender-send"}>
+            <Button type="submit" className="large" disabled={!ready || busy} data-guide={preview ? "sender-confirm" : "sender-send"}>
               {busy ? <><Spinner />{t("Đang xử lý…")}</> : t(preview
                 ? isConversation ? "Lưu và tiếp tục trò chuyện" : "Xác nhận và gửi yêu cầu"
                 : "Gửi")}

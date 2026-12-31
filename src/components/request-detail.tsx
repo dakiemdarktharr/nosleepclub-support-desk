@@ -2,7 +2,7 @@
 import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { IncidentUpdates } from "./incident-panel";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SupportRequest } from "@/domain/contracts";
 import { allFields } from "@/domain/catalog";
 import { displayId, statusLabels } from "@/domain/presentation";
@@ -26,6 +26,16 @@ export function RequestDetail({ id }: { id: string }) {
     [fields, setFields] = useState<Record<string, string>>({}),
     [step, setStep] = useState(0),
     [copied, setCopied] = useState(false);
+  // Controls are disabled while a reply is sent, which drops keyboard focus; it returns afterwards.
+  const heading = useRef<HTMLHeadingElement>(null), focused = useRef<Element | null>(null);
+  useEffect(() => {
+    const control = focused.current;
+    if (pending || !control) return;
+    focused.current = null;
+    if (document.activeElement !== document.body) return;
+    (control instanceof HTMLElement && control.isConnected && !control.matches(":disabled") ? control : heading.current)
+      ?.focus({ preventScroll: true });
+  }, [pending]);
   async function refresh() {
     try {
       setRequest(
@@ -94,6 +104,7 @@ export function RequestDetail({ id }: { id: string }) {
   }, [id, canSync]);
   async function update(path: string, body: object) {
     if (!request || pending) return;
+    focused.current = document.activeElement === document.body ? null : document.activeElement;
     setPending(true);
     setError("");
     try {
@@ -102,9 +113,9 @@ export function RequestDetail({ id }: { id: string }) {
       );
       setRequest({ ...updated, sharedReplies: request.sharedReplies,
         ...(updated.incidentId === request.incidentId ? { incident: request.incident } : {}) });
-      setClarification("");
-      setFollowup("");
-      setFields({});
+      // Only what was sent is cleared; a half-written answer stays.
+      if (path === "conversation") setFollowup("");
+      if (path === "clarification") { setClarification(""); setFields({}); }
     } catch (error) {
       setError(
         error instanceof Error
@@ -167,7 +178,7 @@ export function RequestDetail({ id }: { id: string }) {
         </div>}
       </aside>
       <div className="ask-main">
-      <h1>{t("Yêu cầu ")}{displayId(id)}</h1>
+      <h1 ref={heading} tabIndex={-1}>{t("Yêu cầu ")}{displayId(id)}</h1>
       {error && <Alert tone="error">{t(error)}</Alert>}
       {!request && !error && <ContentSkeleton label={t("Đang tải yêu cầu…")} />}
       {request && (
@@ -205,16 +216,15 @@ export function RequestDetail({ id }: { id: string }) {
                 <p>{t(item.text)}</p>
               </div>
             ))}
-            {messages.length > 0 && (
-              <section aria-label={t("Tin nhắn từ nhân viên")} aria-live="polite" aria-relevant="additions">
-                <ol className="reviewer-messages">
+            {/* Always on the page: a screen reader announces only what is added to a region it already knows. */}
+              <section aria-label={messages.length ? t("Tin nhắn từ nhân viên") : undefined} aria-live="polite" aria-relevant="additions">
+                {messages.length > 0 && <ol className="reviewer-messages">
                   {messages.map(message => <li key={message.id}>
                     <div><strong>{t("Nhân viên hỗ trợ")}</strong><time dateTime={message.timestamp}>{new Date(message.timestamp).toLocaleString(t.locale)}</time></div>
                     <p>{t.exact(message.text)}</p>
                   </li>)}
-                </ol>
+                </ol>}
               </section>
-            )}
             {pending && <AiPending message={t("Đang xử lý phản hồi và cập nhật yêu cầu…")} />}
           </div>
           {request.knowledgeCandidate && <p className="aside-note"><strong>{t("Gợi ý tri thức đã gửi rà soát")}.</strong> {t("Người phụ trách sẽ kiểm tra và biên tập trước khi hướng dẫn có thể được đưa vào kho tri thức.")}</p>}

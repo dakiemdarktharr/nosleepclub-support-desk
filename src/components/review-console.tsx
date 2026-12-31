@@ -173,7 +173,7 @@ export function ReviewConsole({ requestId, initialVerifyRunId }: { requestId?: s
         .then((suggestions) => {
           if (current !== employeeSuggestionSequence.current) return;
           setEmployeeSuggestions(suggestions);
-          setEmployeeSuggestionsOpen(suggestions.length > 0);
+          setEmployeeSuggestionsOpen(suggestions.length > 0 && document.activeElement?.id === "review-employee-id");
           setActiveEmployeeSuggestion(-1);
         })
         .catch(() => {
@@ -323,6 +323,10 @@ export function ReviewConsole({ requestId, initialVerifyRunId }: { requestId?: s
                         maxLength={32}
                         autoComplete="off"
                         value={employeeId}
+                        onBlur={() => {
+                          setEmployeeSuggestionsOpen(false);
+                          setActiveEmployeeSuggestion(-1);
+                        }}
                         onFocus={() => {
                           if (employeeSuggestions.length) setEmployeeSuggestionsOpen(true);
                         }}

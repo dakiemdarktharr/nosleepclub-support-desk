@@ -5,7 +5,7 @@ import type {
   HTMLAttributes,
   InputHTMLAttributes,
   ReactNode,
-  TextareaHTMLAttributes,
+  ComponentProps,
 } from "react";
 
 export function cx(...values: Array<string | false | null | undefined>) {
@@ -81,7 +81,7 @@ export function Input({
 export function Textarea({
   className,
   ...props
-}: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+}: ComponentProps<"textarea">) {
   return <textarea className={className} {...props} />;
 }
 

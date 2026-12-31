@@ -11,7 +11,7 @@ import "./globals.css";
 const nunito = localFont({ src: "./fonts/Nunito.woff2", variable: "--font-nunito", weight: "200 1000", display: "swap" });
 const baloo = localFont({ src: "./fonts/Baloo2.woff2", variable: "--font-baloo", weight: "400 800", display: "swap" });
 export const metadata: Metadata = {
-  title: "VNG Support | Navi puts you through",
+  title: { default: "VNG Support | Navi puts you through", template: "%s | VNG Support" },
   description: "Tell Navi what's wrong. It finds the right team, answers with sources and leaves risky decisions to a person.",
 };
 export const viewport: Viewport = { themeColor: "#e8ebed" };

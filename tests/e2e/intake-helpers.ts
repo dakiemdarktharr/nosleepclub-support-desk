@@ -10,7 +10,7 @@ export async function fillEmployeeIdentity(page: Page) {
 }
 
 /** Opens a page from the top menu, which is folded behind a button on phones. */
-export async function openFromMenu(page: Page, name: "Gửi yêu cầu" | "Bàn hỗ trợ" | "Hướng dẫn" | "Đăng nhập") {
+export async function openFromMenu(page: Page, name: "Gửi yêu cầu" | "Theo dõi yêu cầu" | "Bàn hỗ trợ" | "Hướng dẫn" | "Đăng nhập") {
   const menu = page.locator(".menu-button");
   if (await menu.isVisible()) await menu.click();
   await page.locator(".site-header").getByRole("link", { name, exact: true }).click();

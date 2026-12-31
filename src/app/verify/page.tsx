@@ -41,6 +41,13 @@ export default function VerifyPage() {
     }>
   >([]);
   const stop = useRef(false);
+  // A run started here must not go on, or change the address, after the page was left.
+  const onPage = useRef(true);
+  const judgeAttempt = useRef({ content: "", key: "" });
+  useEffect(() => {
+    onPage.current = true;
+    return () => { onPage.current = false; stop.current = true; };
+  }, []);
   const activeOperation = useRef(false);
   const loadingRun = useRef(false);
   const loadSequence = useRef(0);
@@ -62,6 +69,7 @@ export default function VerifyPage() {
     try {
       for (const result of cacheRun.results.filter(item => !item.requestId)) {
         row = await browserApi<VerifyRun>(`/api/support/verify-runs/${row.id}/cases`, { caseId: result.caseId });
+        if (!onPage.current) return;
         setCurrentRun(row);
       }
       exposeQueue();
@@ -79,7 +87,7 @@ export default function VerifyPage() {
     setLoading(true);
     try {
       const row = await browserApi<VerifyRun>(`/api/support/verify-runs/${id}`);
-      if (sequence !== loadSequence.current) return;
+      if (sequence !== loadSequence.current || !onPage.current) return;
       setCurrentRun(row);
       setPack(judgePackIds.includes(row.pack) ? row.pack : "de-a-v3");
       window.history.replaceState(null, "", `/verify?run=${id}`);
@@ -115,6 +123,7 @@ export default function VerifyPage() {
               { action: "resume" },
             )
           : await browserApi<VerifyRun>("/api/support/verify-runs", { pack });
+      if (!onPage.current) return;
       setCurrentRun(row);
       window.history.replaceState(null, "", `/verify?run=${row.id}`);
       for (const entry of row.cases) {
@@ -125,6 +134,7 @@ export default function VerifyPage() {
           `/api/support/verify-runs/${row.id}/cases`,
           { caseId: entry.caseId },
         );
+        if (!onPage.current) return;
         setCurrentRun(row);
         if (row.pack === cachePackId) exposeQueue();
       }
@@ -136,10 +146,10 @@ export default function VerifyPage() {
       );
     } finally {
       // Keep pack selection locked until the final persisted readback completes.
-      if (row) await loadRun(row.id);
+      if (row && onPage.current) await loadRun(row.id);
       activeOperation.current = false;
       setRunning(false);
-      void browserApi<typeof history>("/api/support/verify-runs")
+      if (onPage.current) void browserApi<typeof history>("/api/support/verify-runs")
         .then(setHistory)
         .catch(() => setError("Không tải được lịch sử Verify."));
     }
@@ -167,6 +177,9 @@ export default function VerifyPage() {
       setError(identityError);
       return;
     }
+    // The same text sent again after a lost reply is the same request, not a second ticket.
+    const content = JSON.stringify([judge, identity]);
+    if (judgeAttempt.current.content !== content) judgeAttempt.current = { content, key: crypto.randomUUID() };
     activeOperation.current = true;
     setJudging(true);
     setRunning(true);
@@ -178,7 +191,7 @@ export default function VerifyPage() {
         rawText: judge,
         fields: identity,
         confirmed: true,
-        idempotencyKey: crypto.randomUUID(),
+        idempotencyKey: judgeAttempt.current.key,
       });
       setJudged(row);
       setReadback("Đang kiểm tra…");
@@ -191,7 +204,8 @@ export default function VerifyPage() {
         setReadback("Chưa xác minh: không đọc lại được hồ sơ qua API.");
         throw error;
       }
-      setJudge("");
+      judgeAttempt.current = { content: "", key: "" };
+      setJudge(current => current === judge ? "" : current);
     } catch (error) {
       setError(error instanceof Error ? error.message : "API error");
     } finally {

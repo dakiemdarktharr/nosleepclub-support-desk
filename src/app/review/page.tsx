@@ -1,5 +1,7 @@
 import { ReviewConsole } from "@/components/review-console";
 import { ReviewGroup } from "@/components/review-group";
+import { pageTitle } from "@/lib/page-title";
+export const generateMetadata = pageTitle("Support desk", "Bàn hỗ trợ");
 
 export default async function ReviewPage({
   searchParams,
