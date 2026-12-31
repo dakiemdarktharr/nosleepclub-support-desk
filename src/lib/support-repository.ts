@@ -6,6 +6,7 @@ import type {
 } from "@/domain/contracts";
 import { dataScope, scopedMap } from "./data-scope";
 import { reserveDailyModelCall } from "./model-budget";
+import { indexOnce, resetIndexOnceForTest } from "./index-once";
 
 export class SupportError extends Error {
   constructor(
@@ -210,14 +211,17 @@ export function resetSupportTestStore() {
   runtime.supportV3Budgets = new Map();
   runtime.supportV3Previews = new Map();
   runtime.supportV3IndexReady = undefined;
+  resetIndexOnceForTest();
 }
 
 export async function saveSupportPreview(preview: SupportPreview) {
   const db = supportDatabase();
   if (db) {
     const collection = db.collection<SupportPreview>("v3_support_previews");
-    await collection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
-    await collection.createIndex({ id: 1 }, { unique: true });
+    await indexOnce("v3_support_previews", () => Promise.all([
+      collection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+      collection.createIndex({ id: 1 }, { unique: true }),
+    ]));
     await collection.insertOne(preview);
   } else {
     const rows = previewMemory();

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { indexOnce } from "./index-once";
 import {
   conversationLabels,
   type ConversationContext,
@@ -234,7 +235,7 @@ export async function retrievePublicWeb(
       expiresAt: new Date(Date.now() + 24 * 60 * 60_000),
     };
     if (collection) {
-      await collection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+      await indexOnce("v3_support_web_cache", () => collection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }));
       await collection.updateOne(
         { _id: key },
         { $set: result },

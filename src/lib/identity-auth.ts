@@ -62,7 +62,18 @@ export function sessionToken(request: Request) {
   const token = request.headers.get("cookie")?.split(";").map((item) => item.trim()).find((item) => item.startsWith(`${identityCookie}=`))?.slice(identityCookie.length + 1);
   return token && /^[a-f0-9]{64}$/.test(token) ? token : null;
 }
-export async function requireIdentitySession(request: Request, admin = false) {
+type SignedIn = Awaited<ReturnType<typeof readIdentitySession>>;
+/** One request is decided on one reading of its session, however many layers ask for it. */
+const checkedSessions = new WeakMap<Request, Promise<SignedIn>>();
+export async function requireIdentitySession(request: Request, admin = false): Promise<SignedIn> {
+  let checked = checkedSessions.get(request);
+  if (!checked) checkedSessions.set(request, checked = readIdentitySession(request));
+  const signedIn = await checked;
+  if (admin && !signedIn.employee.roles.includes("identity-admin"))
+    throw new SupportError("IT_AUTHORITY_REQUIRED", "Cần đăng nhập bằng ID có vai trò xử lý ID do operator cấp; tên job hoặc header không cấp quyền IT.", 403);
+  return signedIn;
+}
+async function readIdentitySession(request: Request) {
   const token = sessionToken(request);
   if (!token) throw new SupportError("AUTHENTICATION_REQUIRED", "Đăng nhập để tiếp tục.", 401);
   const { db } = await identityStore();
@@ -73,8 +84,6 @@ export async function requireIdentitySession(request: Request, admin = false) {
   const secret = adminSecret();
   if (employee.roles.includes("identity-admin") && (!secret || session.adminProof !== adminProof(secret)))
     throw new SupportError("AUTHENTICATION_REQUIRED", "Tài khoản quản trị cần đăng nhập lại bằng mã bí mật.", 401);
-  if (admin && !employee.roles.includes("identity-admin"))
-    throw new SupportError("IT_AUTHORITY_REQUIRED", "Cần đăng nhập bằng ID có vai trò xử lý ID do operator cấp; tên job hoặc header không cấp quyền IT.", 403);
   // No session is advertised as verified in the ID-only demo, including legacy sessions.
   return { employee, assurance: "demo" as const };
 }
