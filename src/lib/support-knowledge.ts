@@ -71,16 +71,18 @@ export function rankKnowledge(
   return searchKnowledge(valid, question, label);
 }
 let seeded: Promise<void> | undefined;
+/** `now` is read once, so the database filter and the review check agree at the expiry instant. */
 export async function retrieveKnowledge(
   question: string,
   label: ConversationLabel,
+  now = Date.now(),
 ) {
   const finish = startSupportStage("retrieval");
   try {
   const db = supportDatabase();
   if (!db)
     return {
-      articles: rankKnowledge(knowledgeSeed, question, label),
+      articles: rankKnowledge(knowledgeSeed, question, label, now),
       storage: "memory" as const,
     };
   const collection = db.collection<KnowledgeArticle>("v3_support_knowledge");
@@ -104,12 +106,12 @@ export async function retrieveKnowledge(
   const rows = await collection
     .find({
       _id: { $in: knowledgeSeed.map((article) => article._id) },
-      expiresAt: { $gt: new Date().toISOString() },
+      expiresAt: { $gt: new Date(now).toISOString() },
     })
     .limit(knowledgeSeed.length)
     .toArray();
   return {
-    articles: rankKnowledge(rows, question, label),
+    articles: rankKnowledge(rows, question, label, now),
     storage: "mongodb" as const,
   };
   } finally { finish(); }

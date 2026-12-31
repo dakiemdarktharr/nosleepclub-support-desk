@@ -2,7 +2,7 @@ import jsQR from "jsqr";
 import { expect, test } from "./fixtures";
 import { employeeIdentity } from "./intake-helpers";
 
-test("QR decodes to the role picker and URL can be copied from any page", async ({ page, context }, info) => {
+test("QR decodes to the role picker and URL can be copied from any page", async ({ page, context, baseURL }, info) => {
   await page.goto("/review?requestId=00000000-0000-4000-8000-000000000000#private-detail");
   await page.getByRole("button", { name: "Mở trên điện thoại", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Mở website trên điện thoại" });
@@ -13,7 +13,7 @@ test("QR decodes to the role picker and URL can be copied from any page", async 
     return { data: Array.from(image.data), width: image.width, height: image.height };
   });
   const decoded = jsQR(new Uint8ClampedArray(pixels.data), pixels.width, pixels.height);
-  expect(decoded?.data).toBe("http://127.0.0.1:3227/");
+  expect(decoded?.data).toBe(`${baseURL}/`);
   await expect(dialog.getByLabel("URL website")).toHaveValue(decoded!.data);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await dialog.getByRole("button", { name: "Sao chép URL", exact: true }).click();

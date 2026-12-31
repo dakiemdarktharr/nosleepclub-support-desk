@@ -21,6 +21,7 @@ test("guest keeps the submitted request across admin visits, reload and every re
     await expect(history.locator(`a[href='/requests/${row.id}']`)).toBeVisible();
     await expect(history).toContainText(status);
     await page.reload();
+    await expect(history.locator(`a[href='/requests/${row.id}']`)).toBeVisible();
     await expect(history).toContainText(status);
   }
   async function admin() {
@@ -53,6 +54,13 @@ test("guest keeps the submitted request across admin visits, reload and every re
   await page.getByRole("button", { name: "Từ chối", exact: true }).click();
   await expect(page.locator(".it-current-status")).toContainText("Yêu cầu đã bị từ chối");
   await returnToGuest("Đã từ chối");
+  await page.locator(`a[href='/requests/${row.id}']`).click();
+  await expect(page).toHaveURL(new RegExp(`/requests/${row.id}$`));
+  await expect(page.getByText("Trạng thái:")).toContainText("Yêu cầu đã bị từ chối");
+  await page.reload();
+  await expect(page.getByText("Trạng thái:")).toContainText("Yêu cầu đã bị từ chối");
+  const kept = (await (await page.request.get(`/api/support/requests/${row.id}`)).json()).data;
+  expect({ id: kept.id, status: kept.status, question: kept.originalQuestion }).toEqual({ id: row.id, status: "REJECTED", question: "VPN không kết nối" });
   const otherTab = await context.newPage();
   await otherTab.goto("/track");
   await expect(otherTab.getByRole("region", { name: "Yêu cầu đã gửi" })).toContainText("Đã từ chối");
@@ -70,12 +78,12 @@ test("tracking shows a recoverable error instead of a false pending status when 
   await expect(history.getByRole("link")).toHaveCount(1);
 });
 
-test("another browser has no access to the first browser's saved list", async ({ page, browser }) => {
+test("another browser has no access to the first browser's saved list", async ({ page, browser, baseURL }) => {
   await page.goto("/guest");
   await page.evaluate(() => localStorage.setItem("vng-guest-requests-v1", JSON.stringify(["11111111-1111-4111-8111-111111111111"])));
   const independent = await browser.newContext();
   const other = await independent.newPage();
-  await other.goto("http://127.0.0.1:3227/guest");
+  await other.goto(`${baseURL}/guest`);
   await expect(other.getByRole("region", { name: "Yêu cầu đã gửi" })).toHaveCount(0);
   await independent.close();
 });

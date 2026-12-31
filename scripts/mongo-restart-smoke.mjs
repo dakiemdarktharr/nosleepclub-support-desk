@@ -12,6 +12,9 @@ import { pathToFileURL } from "node:url";
 
 const base = "http://127.0.0.1:3227";
 let child, client, unavailable;
+// Names the step that failed without exposing a database error or response body.
+let stage = "checking the isolated test configuration";
+export const smokeStage = () => stage;
 // Synthetic reviewer that exists only in the disposable database of this run.
 const reviewerId = "smokeit";
 const adminSecret = randomBytes(24).toString("hex");
@@ -74,13 +77,16 @@ async function run() {
   assert.match(sourceRevision, /^[a-f0-9]{40}$/);
   const database = `support_persistence_test_${randomUUID().replaceAll("-", "")}`;
   const revision = `${sourceRevision}:synthetic-${randomUUID()}`;
+  stage = "preparing the empty synthetic database";
   client = new MongoClient(uri, { serverSelectionTimeoutMS: 3000 });
   const db = client.db(database);
   assert.equal((await db.listCollections().toArray()).length, 0);
   const mongodbVersion = (await db.admin().serverInfo()).version;
   await db.collection("identity_employees").insertOne({ id: reviewerId, fullName: "Synthetic Reviewer", department: "engineering", status: "ACTIVE", profileId: "smoke", profileVersion: 1, roles: ["identity-admin"], applicationId: "smoke", createdAt: new Date().toISOString() });
   await db.collection("identity_sessions").insertOne({ hash: createHash("sha256").update(sessionToken).digest("hex"), employeeId: reviewerId, assurance: "demo", expiresAt: new Date(Date.now() + 60 * 60_000), adminProof: createHmac("sha256", adminSecret).update("vng-admin-session-v1").digest("hex") });
+  stage = "starting the app";
   await start(uri, database, revision);
+  stage = "creating the synthetic request";
   const payload = { rawText: "VPN lỗi; client_secret: SYNTHETIC_RESTART_ONLY", fields: { department: "engineering", employeeId: reviewerId }, confirmed: true, idempotencyKey: randomUUID() };
   const before = await api("/api/support/requests", payload);
   assert.equal(before.status, 201);
@@ -89,6 +95,7 @@ async function run() {
   assert.ok(!JSON.stringify(request).includes("SYNTHETIC_RESTART_ONLY"));
   assert.deepEqual((await db.collection("v3_support_requests").findOne({ _id: request.id })).data, request);
   assert.equal((await api(`/api/support/requests/${request.id}`, undefined, false)).status, 404);
+  stage = "reading the request back after the first restart";
   await stop();
   await start(uri, database, revision);
   const after = await api(`/api/support/requests/${request.id}`);
@@ -97,12 +104,14 @@ async function run() {
   const firstAudit = await api(`/api/support/events?requestId=${request.id}`);
   assert.equal(firstAudit.status, 200);
   assert.deepEqual(firstAudit.body.data, request.events);
+  stage = "recording one of two concurrent reviewer decisions";
   const review = { version: request.version, action: "STOP", reason: "Synthetic persistence concurrency check" };
   const updates = await Promise.all([api(`/api/review/${request.id}`, review), api(`/api/review/${request.id}`, review)]);
   assert.deepEqual(updates.map((result) => result.status).sort(), [200, 409]);
   const stored = (await api(`/api/support/requests/${request.id}`)).body.data;
   assert.equal(stored.version, request.version + 1);
   assert.equal(stored.events.filter((event) => event.action === "STOP").length, 1);
+  stage = "reading the decision and audit back after the second restart";
   await stop();
   // A second restart must preserve the human decision and its complete audit,
   // not merely the initial request document created before review.
@@ -114,6 +123,7 @@ async function run() {
   assert.equal(reviewedAudit.status, 200);
   assert.deepEqual(reviewedAudit.body.data, stored.events);
   assert.deepEqual((await db.collection("v3_support_requests").findOne({ _id: request.id })).data, stored);
+  stage = "refusing reads and writes without a database";
   await stop();
   // Owned non-Mongo listener models a broken DB connection without stopping Mongo.
   unavailable = createServer((socket) => socket.destroy());
@@ -123,7 +133,9 @@ async function run() {
   assert.equal((await api(`/api/support/requests/${request.id}`)).status, 503);
   assert.equal((await api("/api/support/requests", { ...payload, idempotencyKey: randomUUID() })).status, 503);
   assert.deepEqual((await db.collection("v3_support_requests").findOne({ _id: request.id })).data, stored);
-  return { sourceRevision, workingTreeClean, node: process.version, mongodbVersion, database, evidence: "local-synthetic-mongo", provider: "mock", persistenceVerification: "APP_RESTART_VERIFIED", restartReadBack: "PASS", reviewAuditRestart: "PASS", concurrentCas: "PASS", unavailableReadWrite: "PASS", mongoServerRestart: "NOT_PERFORMED", identityTransactions: "NOT_PERFORMED", productionPersistence: "NOT_TESTED", cleanup: "No data deleted; retain disposable database for inspection." };
+  // Restarts between a write and its read-back; the last start has no database.
+  const readBack = { requestId: request.id, appRestarts: 2, versionBeforeReview: request.version, versionAfterReview: stored.version, auditEvents: stored.events.length };
+  return { readBack, sourceRevision, workingTreeClean, node: process.version, mongodbVersion, database, evidence: "local-synthetic-mongo", provider: "mock", persistenceVerification: "APP_RESTART_VERIFIED", restartReadBack: "PASS", reviewAuditRestart: "PASS", concurrentCas: "PASS", unavailableReadWrite: "PASS", mongoServerRestart: "NOT_PERFORMED", identityTransactions: "NOT_PERFORMED", productionPersistence: "NOT_TESTED", cleanup: "No data deleted; retain disposable database for inspection." };
 }
 export async function runMongoSmoke() {
   try { return await run(); }

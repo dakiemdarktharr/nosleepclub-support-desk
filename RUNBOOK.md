@@ -21,9 +21,11 @@ npm run check:docs
 npm run lint
 npm run typecheck
 npm test
-node --test scripts/mongo-smoke-guard.test.mjs scripts/development-report.test.mjs scripts/check-docs.test.mjs
+node --test scripts/mongo-smoke-guard.test.mjs scripts/development-report.test.mjs scripts/persistence-receipt.test.mjs scripts/knowledge-freshness.test.mjs scripts/check-docs.test.mjs
+npm run check:knowledge
 npm run build
 npm run test:persistence
+npm run check:persistence
 $env:SUPPORT_E2E_PRODUCTION='true'
 npm run test:e2e -- --project=chromium
 npm run test:e2e -- --project=mobile
@@ -31,7 +33,9 @@ npm audit
 npm audit --omit=dev
 ```
 
-Playwright tự khởi động server riêng tại `127.0.0.1:3227` với model mock và bộ nhớ tạm. Chạy build xong mới chạy E2E vì cùng sử dụng `.next`. Chạy desktop và mobile riêng để mỗi lượt có server và hạn mức request riêng. Không dừng một tiến trình khác đang dùng cổng này.
+Playwright tự khởi động server riêng tại `127.0.0.1:3227` với model mock và bộ nhớ tạm. Chạy build xong mới chạy E2E vì cùng sử dụng `.next`. Chạy desktop và mobile riêng để mỗi lượt có server và hạn mức request riêng. Không dừng một tiến trình khác đang dùng cổng này; đặt `SUPPORT_E2E_PORT` để chạy E2E ở cổng khác.
+
+Unit test và server của E2E chạy ở một ngày cố định (`tests/helpers/pinned-clock.mjs`) vì bài hướng dẫn hết hạn theo lịch thật. Thử ngày khác bằng `SUPPORT_TEST_NOW=2027-04-01T00:00:00Z`, hoặc `real` để dùng đồng hồ máy; ở ngày sau hạn, các test cần nội dung bài đó sẽ không đạt, đúng như thiết kế. Ứng dụng không có công tắc đổi giờ. `npm run check:knowledge` đọc đồng hồ thật và báo bài sắp hoặc đã hết hạn; lệnh này không tự gia hạn.
 
 Báo cáo, ảnh chụp và video do test sinh ra cần được kiểm tra riêng trước khi đưa vào Git. Kết quả local không thay thế kiểm tra dịch vụ đang triển khai.
 
@@ -92,6 +96,11 @@ Script dùng storage bộ nhớ, không tạo ticket hoặc ghi Mongo. Kết qu�
 `SUPPORT_TEST_MONGO_URI` và `SUPPORT_TEST_MONGO_ACK`, test **skip** với
 `persistenceVerification=NOT_PERFORMED`, không kết nối Mongo. Cấu hình thiếu
 một phần/không an toàn hoặc test đã opt-in nhưng thất bại là **fail**, không skip.
+Mỗi lượt ghi `artifacts/persistence-results.json` với `PASSED`, `FAILED` hoặc
+`NOT_PERFORMED`. Lệnh skip vẫn thoát mã 0, nên chỉ `npm run check:persistence` quyết
+định có được nói "đã kiểm tra lưu trữ" hay không: lệnh này thoát mã 1 trừ khi
+đúng commit hiện tại, cây làm việc sạch, đã đọc lại cùng một yêu cầu synthetic qua hai lần restart app.
+CI chạy bài này trên Mongo rỗng dùng một lần trong chính runner.
 Không có memory fallback. Cần build trước, port 3227 trống và Mongo disposable
 loopback đã được operator xác nhận như hướng dẫn bên dưới.
 

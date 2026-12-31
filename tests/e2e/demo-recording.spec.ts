@@ -5,6 +5,7 @@ import { openFromMenu } from "./intake-helpers";
 test("record a raw demo and verify reviewer override, stop and audit", async ({
   browser,
   extraHTTPHeaders,
+  baseURL,
 }, info) => {
   test.skip(
     info.project.name !== "chromium",
@@ -12,7 +13,7 @@ test("record a raw demo and verify reviewer override, stop and audit", async ({
   );
   const context = await browser.newContext({
     extraHTTPHeaders,
-    baseURL: "http://127.0.0.1:3227",
+    baseURL,
     viewport: { width: 1280, height: 720 },
     recordVideo: {
       dir: "test-results/demo-video",

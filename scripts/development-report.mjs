@@ -1,8 +1,9 @@
 // Summarize the existing 128-case development run. No labels or predictions are changed.
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { evaluatePersistence, readPersistenceReceipt } from "./persistence-receipt.mjs";
 
-export function summarizeDevelopment(report) {
+export function summarizeDevelopment(report, persistence = evaluatePersistence()) {
   const actions = ["AUTO_APPROVE", "NEEDS_INFORMATION", "ESCALATE"];
   if (!Array.isArray(report.results)) throw new Error("Missing results");
   const ids = new Set();
@@ -72,12 +73,14 @@ export function summarizeDevelopment(report) {
     expectedEscalationAutoApproved: matrix.ESCALATE.AUTO_APPROVE,
     expectedEscalationAskedForInformation: matrix.ESCALATE.NEEDS_INFORMATION,
     readbackPassed: rows.filter(row => row.readbackPassed).length,
+    readbackScope: "same app process; says nothing about a restart",
+    persistence,
     mismatchGroups: { byRule, byBucket, bySubrequestCount }, rows,
   };
 }
 
-export function compareDevelopment(baseline, current) {
-  const before = summarizeDevelopment(baseline), after = summarizeDevelopment(current);
+export function compareDevelopment(baseline, current, persistence) {
+  const before = summarizeDevelopment(baseline), after = summarizeDevelopment(current, persistence);
   if (before.total !== after.total) throw new Error("Cannot compare different case sets");
   const old = new Map(before.rows.map(row => [row.caseId, row]));
   const changedCases = [];
@@ -111,12 +114,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const options = {};
   while (args.length) {
     const flag = args.shift(), value = args.shift();
-    if (!["--baseline", "--out"].includes(flag) || !value || value.startsWith("--") || options[flag]) throw new Error("Use [input.json] [--baseline base.json] [--out new-report.json]");
+    if (!["--baseline", "--out", "--persistence"].includes(flag) || !value || value.startsWith("--") || options[flag]) throw new Error("Use [input.json] [--baseline base.json] [--persistence receipt.json] [--out new-report.json]");
     options[flag] = value;
   }
   const read = file => JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
   const current = read(path);
-  const report = options["--baseline"] ? compareDevelopment(read(options["--baseline"]), current) : summarizeDevelopment(current);
+  const persistence = evaluatePersistence(options["--persistence"] && readPersistenceReceipt(options["--persistence"]), current.provenance?.sourceRevision);
+  const report = options["--baseline"] ? compareDevelopment(read(options["--baseline"]), current, persistence) : summarizeDevelopment(current, persistence);
   const json = JSON.stringify(report, null, 2) + "\n";
   // Never silently replace a captured baseline or an existing report.
   if (options["--out"]) writeFileSync(options["--out"], json, { flag: "wx" });
