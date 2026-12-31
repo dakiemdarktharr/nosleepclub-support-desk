@@ -363,11 +363,12 @@ export async function previewSupport(value: unknown, options: ModelOptions = {})
 }
 async function waitForDecision(request: SupportRequest) {
   const deadline = Date.now() + 26_000;
-  while (!request.decision && Date.now() < deadline) {
+  const waiting = () => !request.decision && ["RECEIVED", "PROCESSING"].includes(request.status);
+  while (waiting() && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 50));
     request = (await getSupportRequest(request.id)) ?? request;
   }
-  if (!request.decision)
+  if (waiting())
     throw new SupportError(
       "REQUEST_PROCESSING",
       "Yêu cầu đang được xử lý. Thử lại với cùng mã gửi.",
@@ -402,6 +403,7 @@ export async function submitSupport(
     // guard still permits only one committed result; active workers get time to finish.
     if (
       !existing.decision &&
+      existing.status === "RECEIVED" && // a reviewer may have stopped it meanwhile
       Date.now() - Date.parse(existing.updatedAt) > 60_000
     ) {
       const result = await completeAnalysis(input, safe.markers, options);
@@ -476,7 +478,9 @@ export async function submitSupport(
 }
 
 async function finishAnalysis(request: SupportRequest, result: Awaited<ReturnType<typeof completeAnalysis>>) {
-  const incidentId = await joinIncident({ input: request.input, canonical: result.canonical, decision: result.decision });
+  // Grouping is a convenience: without it the request must still get its decision and reach the queue.
+  const incidentId = await joinIncident({ input: request.input, canonical: result.canonical, decision: result.decision })
+    .catch(() => { console.warn("Shared incident could not be joined; the request is kept on its own."); return undefined; });
   return updateSupportRequest(request.id, request.version, draft => {
     applyAnalysis(draft, result);
     if (incidentId) {

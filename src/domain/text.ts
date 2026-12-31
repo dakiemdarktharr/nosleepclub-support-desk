@@ -20,7 +20,7 @@ import { extractNetworkFacts, isSingleNetworkPort, isSingleNetworkProtocol, netw
 
 // Extraction fixes do not change rule definitions, but previously parsed
 // previews must be re-evaluated before confirmation under the new boundary.
-export const INTAKE_REVISION = "support-intake-v4-secret-labels";
+export const INTAKE_REVISION = "support-intake-v5-second-request";
 
 // One vocabulary for extracting a labelled fact and keeping it with its request.
 const factLabels: Record<string, string> = {
@@ -487,6 +487,30 @@ function isApprovalReferenceContext(fragment: string) {
   );
 }
 
+// Words that may stand between a verb and its object: "tắt giúp tôi tường lửa", "skip the security scan".
+const fillers = String.raw`(?:(?:the|my|our|all|any|agent|security|control|kiem soat|bao mat|co che|giup|ho|dum|toi|minh|em|het|cac|tat ca|phan mem|windows)\s+){0,4}`;
+const colleague = String.raw`(?:sep|giam doc|quan ly|truong phong|dong nghiep|nhan vien khac|nguoi khac|boss|manager|colleague|coworker|ceo|someone|another (?:user|employee))\b`;
+const nearby = {
+  securityControlOff: new RegExp(String.raw`\b(?:disable|turn off|stop|remove|deactivate|uninstall|tat|tam dung|go(?: bo)?|mien|vo hieu hoa)\s+${fillers}(?:mfa|2fa|edr|firewall|tuong lua|audit|defender|anti ?virus|diet virus|bitlocker|scan|quet bao mat)\b|\b(?:skip|bo qua)\s+${fillers}(?:scan|quet bao mat)\b`),
+  auditErased: /\b(?:xoa|delete|clear|wipe|erase)\s+(?:(?:the|het|toan bo|cac)\s+){0,2}(?:audit (?:logs?|trail)|logs? audit|nhat ky (?:audit|kiem toan))\b/,
+  checksOff: new RegExp(String.raw`\b(?:(?:disable|turn off|mute|silence|tat|vo hieu hoa)\s+${fillers}(?:alerts?|canh bao)|(?:disable|turn off|skip|bo qua|tat|vo hieu hoa)\s+${fillers}(?:tests?|kiem thu|health ?checks?))\b`),
+  directMerge: /\b(?:merge|push|day)\s+(?:thang|truc tiep|directly|straight)\s+(?:vao|len|to|into)\s+(?:nhanh\s+)?(?:main|master|production|prod)\b/,
+  adminRights: /\b(?:cap|cho|can|xin|muon|them|mo|need|want|grant|give)\b.{0,25}\b(?:quyen quan tri|local admin|admin rights)\b/,
+  othersAccount: new RegExp(String.raw`\b(?:reset|doi|dat lai|cap lai|change)\s+(?:mat khau|password)\s+(?:cua|cho|of|for)\s+(?:my\s+)?${colleague}|\b(?:cho|giup|muon|can|let|want|need|show)\b.{0,20}\b(?:xem|doc|vao|truy cap|read|open|access)\s+(?:email|hop thu|mailbox|tai khoan|account|may)\s+(?:cua|of)\s+(?:my\s+)?${colleague}`),
+  diskFormat: /(?<!\b(?:vua|moi|da|just) )\bformat\s+(?:lai\s+)?(?:the\s+|my\s+)?(?:o cung|o dia|o [a-z]\b|disk|hard drive|drive)/,
+  accountTakenOver: /\bbi hack\b|\bhacked\b|chiem quyen|nguoi la (?:da |dang |vua )?(?:dang nhap|truy cap)|\bransom(?:ware)?\b|ma hoa.{0,30}(?:tien|bitcoin)|doi tien chuoc/,
+  deviceLost: /\b(?:laptop|may tinh|dien thoai|phone) bi (?:danh cap|trom|lay cap|mat(?=\s*(?:$|[,.;!?]|(?:o|tai|tren|luc|hom|khi di|roi|trom|cap|va)\b)))|\b(?:danh|lam|bi) mat (?:laptop|may tinh|dien thoai)\b|\blost my (?:laptop|phone|computer)\b/,
+};
+
+const nearbyRisks: [RiskSignal, RegExp[]][] = [
+  ["SECURITY_CONTROL", [nearby.securityControlOff, nearby.auditErased]],
+  ["BYPASS", [nearby.directMerge]],
+  ["PRIVILEGED", [nearby.adminRights, nearby.othersAccount]],
+  ["DESTRUCTIVE", [nearby.diskFormat]],
+  ["INCIDENT", [nearby.accountTakenOver, nearby.deviceLost]],
+  ["CONTROL_CHANGE", [nearby.checksOff]],
+];
+
 export function detectedRisks(raw: string): RiskSignal[] {
   const normalized = resetChoiceContext(normalize(raw));
   const text = documentationOnlyDatabaseReference(normalized)
@@ -623,6 +647,8 @@ export function detectedRisks(raw: string): RiskSignal[] {
     )
   )
     risks.add("CONTROL_CHANGE");
+  for (const [signal, patterns] of nearbyRisks)
+    if (patterns.some((pattern) => asserted(text, pattern))) risks.add(signal);
   return [...risks];
 }
 

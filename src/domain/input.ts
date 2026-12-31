@@ -72,7 +72,7 @@ export const supportInputSchema = z
           path: ["fields", key],
           message: "Field không được hỗ trợ.",
         });
-      if (value && fieldOptions[key] && !fieldOptions[key].includes(value))
+      if (value && Object.hasOwn(fieldOptions, key) && !fieldOptions[key].includes(value))
         ctx.addIssue({
           code: "custom",
           path: ["fields", key],

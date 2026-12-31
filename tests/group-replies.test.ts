@@ -219,7 +219,7 @@ it("Mongo stores all recipients atomically, handles a duplicate insert and never
   expect([...documents.values()][0].recipients.map(row => row.id).sort()).toEqual(rows.map(row => row.id).sort());
   for (const row of rows) expect(await sharedRepliesForRequest(row.id)).toHaveLength(1);
   expect(await sharedRepliesForRequest(crypto.randomUUID())).toEqual([]);
-  expect(findCandidates).toHaveBeenCalledWith({}, expect.objectContaining({ projection: expect.any(Object) }));
+  expect(findCandidates).toHaveBeenCalledWith({ "data.status": { $in: ["AUTO_APPROVED", "NEEDS_INFORMATION", "ESCALATED", "APPROVED_BY_HUMAN"] } }, expect.objectContaining({ projection: expect.any(Object) }));
   vi.mocked(repository.supportDatabase).mockReturnValue(null);
   expect(await sharedRepliesForRequest(rows[0].id)).toEqual([]);
 });

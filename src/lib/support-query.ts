@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Filter } from "mongodb";
 import type {
   AuditEvent,
+  RequestStatus,
   ResultPage,
   SupportRequest,
   SupportSummary,
@@ -62,7 +63,7 @@ export function parseEmployeeSuggestionPrefix(url: string): string {
 }
 export type SupportQuery = z.infer<typeof querySchema>;
 type Row = { _id: string; data: SupportRequest };
-const pending = ["ESCALATED", "APPROVED_BY_HUMAN"];
+export const pendingStatuses: RequestStatus[] = ["ESCALATED", "APPROVED_BY_HUMAN"];
 export function supportDivisionFilter(division: SupportDivision) {
   const groups = serviceGroups.filter(group => divisionForGroup(group) === division);
   return { $and: [{ $or: [
@@ -81,7 +82,7 @@ function filterFor(query: SupportQuery): Filter<Row> {
     filter["data.input.fields.employeeId"] = query.employeeId;
   if (query.queue !== "all") filter["data.decision.uncertaintyClass"] = query.queue;
   if (query.status === "auto") filter["data.events"] = { $elemMatch: { afterStatus: "AUTO_APPROVED" } };
-  if (query.status === "pending") filter["data.status"] = { $in: pending };
+  if (query.status === "pending") filter["data.status"] = { $in: pendingStatuses };
   if (query.status === "knowledge")
     filter["data.knowledgeCandidate.status"] = "PENDING_REVIEW";
   if (query.origin !== "all")
@@ -119,7 +120,7 @@ export function matchesSupportQuery(row: GroupCandidate, query: SupportQuery) {
       (query.queue === "all" || row.decision?.uncertaintyClass === query.queue) &&
       (query.status === "all" ||
         (query.status === "auto" ? row.events.some(event => event.afterStatus === "AUTO_APPROVED") : query.status === "pending"
-          ? pending.includes(row.status)
+          ? pendingStatuses.includes(row.status)
           : row.knowledgeCandidate?.status === "PENDING_REVIEW")) &&
       (query.origin === "all" ||
         Boolean(row.input.verifyRunId) === (query.origin === "verify")) &&
@@ -340,7 +341,7 @@ export async function supportMetrics() {
               },
             },
             pendingReview: {
-              $sum: { $cond: [{ $in: ["$data.status", pending] }, 1, 0] },
+              $sum: { $cond: [{ $in: ["$data.status", pendingStatuses] }, 1, 0] },
             },
           },
         },
@@ -360,6 +361,6 @@ function countMetrics(rows: SupportRequest[]) {
     handoffs: rows.filter((r) => r.events.some((e) => e.action === "HANDOFF"))
       .length,
     modelFailures: rows.filter((r) => r.canonical?.model.failure).length,
-    pendingReview: rows.filter((r) => pending.includes(r.status)).length,
+    pendingReview: rows.filter((r) => pendingStatuses.includes(r.status)).length,
   };
 }

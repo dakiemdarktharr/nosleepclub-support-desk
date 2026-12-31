@@ -3,7 +3,7 @@ import { applicationInputSchema, evaluateScope, profileSchema, scopeSchema, type
 import { successResponse } from "@/lib/api-response";
 import { identityRateLimit, identitySessionCookie, logoutIdentity, requireIdentitySession, startIdentityLogin } from "@/lib/identity-auth";
 import { identityStore, identityTransaction } from "@/lib/identity-store";
-import { supportApi, supportBody } from "@/lib/support-http";
+import { requirePublicDemoMode, supportApi, supportBody } from "@/lib/support-http";
 import { clientKey } from "@/lib/client-key";
 import { SupportError } from "@/lib/support-repository";
 import { decideIdentityApplication, identityAudit, identityHash, listIdentityProfiles, submitIdentityApplication, trackIdentityApplication } from "@/services/identity";
@@ -41,6 +41,7 @@ export async function GET(request: Request, context: Context) {
 }
 export async function POST(request: Request, context: Context) {
   try {
+    requirePublicDemoMode();
     const { path } = await context.params;
     const route = path.join("/");
     const body = await supportBody(request);

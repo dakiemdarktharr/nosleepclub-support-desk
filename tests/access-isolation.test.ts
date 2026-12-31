@@ -374,8 +374,9 @@ describe("browser protections", () => {
     const cookie = response.cookies.get(demoCookie)!;
     expect(cookie.value).toMatch(demoCookiePattern);
     expect(cookie).toMatchObject({ httpOnly: true, sameSite: "lax", secure: true });
+    // The 24 hours count from the last visit, so a known visitor gets the same id with a full lifetime.
     expect(middleware(new NextRequest("https://example.test/", { headers: { cookie: `${demoCookie}=${cookie.value}` } }))
-      .cookies.get(demoCookie)).toBeUndefined();
+      .cookies.get(demoCookie)).toMatchObject({ value: cookie.value, maxAge: 86400, httpOnly: true });
   });
 
   it("sends a content security policy and standard headers on every path", async () => {

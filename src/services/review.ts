@@ -7,7 +7,7 @@ import {
   explicitFeedbackChoice,
   requiresFeedbackAnalysis,
 } from "@/domain/feedback";
-import type { SentimentAssessment } from "@/domain/contracts";
+import type { Decision, SentimentAssessment, SupportRequest } from "@/domain/contracts";
 import { analyzeSupportSentiment } from "@/lib/feedback-model";
 import { explainStep } from "@/domain/guidance";
 import { z } from "zod";
@@ -248,7 +248,7 @@ export async function feedbackSupport(
       409,
     );
   if (
-    ["RECEIVED", "PROCESSING", "COMPLETED", "STOPPED", "REJECTED"].includes(
+    ["RECEIVED", "PROCESSING", "APPROVED_BY_HUMAN", "COMPLETED", "STOPPED", "REJECTED"].includes(
       snapshot.status,
     )
   )
@@ -380,20 +380,8 @@ export async function feedbackSupport(
     ) {
       request.status = "ESCALATED";
       if (request.decision && request.decision.bucket !== "SECURITY_RISK")
-        request.decision = {
-          ...request.decision,
-          action: "ESCALATE",
-          handlingMode: "HUMAN_REVIEW",
-          bucket: "BEYOND_AUTHORITY",
-          uncertaintyClass: "AUTHORITY_REQUIRED",
-          assignedTeam: request.canonical?.conversation ? "Support reviewer" : request.decision.assignedTeam,
-          ruleIds: [...new Set([...request.decision.ruleIds, "HANDOFF-001"])],
-          userReason:
-            "Đã chuyển người phụ trách cùng toàn bộ lịch sử hướng dẫn.",
-          adminReason:
-            "User yêu cầu hỗ trợ trực tiếp hoặc đã thử nhiều lần chưa giải quyết.",
-          nextStep: "Reviewer tiếp nhận và trao đổi bước tiếp theo.",
-        };
+        request.decision = handedToPerson(request.decision, request.canonical,
+          "User yêu cầu hỗ trợ trực tiếp hoặc đã thử nhiều lần chưa giải quyết.");
     }
     request.events.push(
       auditEvent(
@@ -405,6 +393,26 @@ export async function feedbackSupport(
       ),
     );
   });
+}
+
+function handedToPerson(decision: Decision, canonical: SupportRequest["canonical"], adminReason: string): Decision {
+  return {
+    ...decision,
+    action: "ESCALATE",
+    handlingMode: "HUMAN_REVIEW",
+    bucket: "BEYOND_AUTHORITY",
+    uncertaintyClass: "AUTHORITY_REQUIRED",
+    assignedTeam: canonical?.conversation ? "Support reviewer" : decision.assignedTeam,
+    ruleIds: [...new Set([...decision.ruleIds, "HANDOFF-001"])],
+    userReason: "Đã chuyển người phụ trách cùng toàn bộ lịch sử hướng dẫn.",
+    adminReason,
+    nextStep: "Reviewer tiếp nhận và trao đổi bước tiếp theo.",
+  };
+}
+/** The question came from a person, not from the missing-field check. */
+function askedByReviewer(request: SupportRequest) {
+  return request.events.findLast((event) => ["REQUEST_INFORMATION", "OVERRIDE", "CLARIFICATION"].includes(event.action))
+    ?.action !== "CLARIFICATION" && request.events.some((event) => ["REQUEST_INFORMATION", "OVERRIDE"].includes(event.action));
 }
 
 const clarificationSchema = z
@@ -462,8 +470,14 @@ export async function clarifySupport(id: string, value: unknown, options: ModelO
       ...(resolvedRestart ? { resetType: "restart" } : {}),
     },
   });
-  const result = await completeAnalysis(safe.input, safe.markers, options);
-  const assistance = result.assistance;
+  // The stored text is already masked, so what was masked before must be carried over.
+  const markers = [...new Set([...safe.markers, ...(current.canonical?.redactions ?? [])])];
+  const result = await completeAnalysis(safe.input, markers, options);
+  // The answer goes back to the reviewer who asked; a new automatic guide would hide it from them.
+  const returnsToReviewer = askedByReviewer(current) && result.decision.action !== "ESCALATE";
+  if (returnsToReviewer)
+    result.decision = handedToPerson(result.decision, result.canonical, "Người gửi đã trả lời câu hỏi của reviewer.");
+  const assistance = returnsToReviewer ? null : result.assistance;
   return updateSupportRequest(id, input.version, (request) => {
     request.originalQuestion ??= request.input.rawText;
     request.input = safe.input;

@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import type { ResultPage } from "@/domain/contracts";
+import { requestStatuses, type RequestStatus, type ResultPage } from "@/domain/contracts";
+import { canReview } from "@/domain/transitions";
 import { requestGroup, type GroupCandidate, type RequestGroupDetail, type SharedReply, type SupportQueueItem } from "@/domain/request-groups";
 import { redact } from "@/domain/redaction";
 import { REVIEW_MESSAGE_MAX_LENGTH } from "@/domain/reviewer-messages";
 import { listSupportRequests, supportDatabase, SupportError } from "./support-repository";
-import { matchesSupportQuery, summarizeSupport, supportDivisionFilter, type SupportQuery } from "./support-query";
+import { matchesSupportQuery, pendingStatuses, summarizeSupport, supportDivisionFilter, type SupportQuery } from "./support-query";
 import { requestDivision, type SupportDivision } from "@/domain/support-divisions";
 import { scopedMap } from "./data-scope";
 
@@ -24,15 +25,18 @@ const runtime = globalThis as typeof globalThis & { supportGroupReplies?: Map<st
 const memory = () =>
   scopedMap<ReplyRecord>("groupReplies", () => (runtime.supportGroupReplies ??= new Map()));
 const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+// Closed history must not count towards the limit of what can be grouped.
+const groupableStatuses = requestStatuses.filter(status => canReview(status, "SEND_MESSAGE"));
 const groupIdSchema = z.string().regex(/^[a-f0-9]{64}$/);
 
 /** Read compact candidates, not assistance/audit payloads. Group before paging,
  * including legacy requests without requiring a production data migration. */
-async function candidates(division?: SupportDivision): Promise<GroupCandidate[]> {
+async function candidates(statuses?: RequestStatus[], division?: SupportDivision): Promise<GroupCandidate[]> {
   const db = supportDatabase();
-  if (!db) return (await listSupportRequests(true)).filter(row => !division || requestDivision(row) === division);
+  if (!db) return (await listSupportRequests(true)).filter(row =>
+    (!statuses || statuses.includes(row.status)) && (!division || requestDivision(row) === division));
   const rows = await db.collection<{ _id: string; data: GroupCandidate }>("v3_support_requests")
-    .find(division ? supportDivisionFilter(division) : {}, { projection: {
+    .find({ ...(division ? supportDivisionFilter(division) : {}), ...(statuses ? { "data.status": { $in: statuses } } : {}) }, { projection: {
       "data.id": 1, "data.version": 1, "data.status": 1, "data.input": 1,
       "data.originalQuestion": 1, "data.createdAt": 1, "data.updatedAt": 1,
       "data.incidentId": 1, "data.canonical": 1, "data.decision": 1,
@@ -58,7 +62,8 @@ function membership(group: Group) {
   return digest(group.members.map(({ id, version }) => ({ id, version })).sort((a, b) => a.id.localeCompare(b.id)));
 }
 export async function groupedSupportPage(query: SupportQuery): Promise<ResultPage<SupportQueueItem>> {
-  const rows = await candidates(query.division);
+  // Members of a group share one status, so a status filter never splits a group.
+  const rows = await candidates(query.status === "pending" ? pendingStatuses : undefined, query.division);
   const groups = groupsFor(rows);
   const groupedIds = new Set<string>();
   const items: SupportQueueItem[] = [];
@@ -109,7 +114,7 @@ export async function sharedRepliesForRequest(id: string): Promise<SharedReply[]
 }
 export async function getRequestGroup(id: string): Promise<RequestGroupDetail> {
   groupIdSchema.parse(id);
-  const group = groupsFor(await candidates()).get(id);
+  const group = groupsFor(await candidates(groupableStatuses)).get(id);
   if (!group) throw new SupportError("GROUP_NOT_FOUND", "Nhóm không còn yêu cầu đang mở.", 404);
   return {
     id, title: `${group.members.length} yêu cầu về ${group.topic}`, membership: membership(group),
@@ -134,7 +139,7 @@ export async function sendGroupReply(id: string, value: unknown, actor: string) 
   };
   const prior = collection ? await collection.findOne({ _id: input.sendId }) : memory().get(input.sendId);
   if (prior) return receipt(prior);
-  const group = groupsFor(await candidates()).get(id);
+  const group = groupsFor(await candidates(groupableStatuses)).get(id);
   if (!group || membership(group) !== input.membership)
     throw new SupportError("GROUP_CHANGED", "Nhóm đã thay đổi. Tải lại danh sách trước khi gửi.", 409);
   const row: ReplyRecord = {

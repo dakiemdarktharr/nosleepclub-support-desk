@@ -5,23 +5,31 @@ const stateWords = String.raw`(?:stored|kept|saved|managed|redacted|masked|secur
 const stateNotes = String.raw`${stateWords}|in\s+(?:the\s+)?vault\b|(?:not|no longer)\s+(?:working|accepted|correct|recogni[sz]ed|valid|known|set)${wordEnd}|bao nhiêu${wordEnd}`;
 const afterLabel = String.raw`(?:reset|changed?|updated|setup|policy|field|expires|expiry|manager|management|protection|recovery|windows|outlook|office|github|gitlab|confluence)${wordEnd}`;
 const secretLabels = String.raw`password|passwd|pwd|token|api[ _-]?key|secret|credential|mật khẩu|mat khau`;
-const isSign = String.raw`(?:[:=]|\bis\b|\bl[àa](?=\s))`;
+const isSign = String.raw`(?:(?:\bis\b|(?:là|\bla)(?=[\s:=]))|[:=])`;
+// People also type more than one sign, as in "password: = …" or "password => > …". The value starts after the last one.
+// Only this part may take the spaces and signs that follow: two parts sharing a long run make matching slow.
+const moreSigns = String.raw`[\s:=>]*`;
+const pastSigns = String.raw`(?![\s:=>])`;
 const labelledSecret = new RegExp(
-  String.raw`\b((?:aws[ _-]?(?:secret[ _-]?access[ _-]?key|access[ _-]?key[ _-]?id|session[ _-]?token)|secret[ _-]?access[ _-]?key|access[ _-]?key[ _-]?id|private[ _-]?key|${secretLabels})\s*["']?\s*${isSign}\s*)(?!${stateNotes})(?:"[^"]*"|'[^']*'|[^\s,;]+)`, "gi");
+  String.raw`\b((?:aws[ _-]?(?:secret[ _-]?access[ _-]?key|access[ _-]?key[ _-]?id|session[ _-]?token)|secret[ _-]?access[ _-]?key|access[ _-]?key[ _-]?id|private[ _-]?key|${secretLabels})\s*(?:["']\s*)?${isSign}${moreSigns})${pastSigns}(?!${stateNotes})(?:"[^"]*"|'[^']*'|[^\s,;]+)`, "gi");
 const adjacentSecret = new RegExp(
   String.raw`\b((?:${secretLabels})\s+)(?!${stateWords}|${afterLabel})(?:(?=[^\s,;]*\d)(?=[^\s,;]*\p{L})[^\s,;]{6,}|[A-Za-z0-9_./+@-]{6,}\b)`, "giu");
 // A date or an error code is readable only when the word before it announces one: "changed on: 2026-10-01".
 // "mk wifi: 01-01-1990" and "password for VPN is Admin-2024" are values.
-const announcedNote = String.raw`(?<=(?:\bon|since|until|date|expir\w+|ngày|ngay|hạn|\bhan)\s*${isSign}\s*)\d{1,4}[-/]\d{1,2}[-/]\d{1,4}${wordEnd}|(?<=(?:error|code|lỗi|\bloi|mã)\s*${isSign}\s*)0x[0-9a-f]+${wordEnd}`;
+const announcedNote = String.raw`(?<=(?:\bon|since|until|date|expir\w+|ngày|ngay|hạn|\bhan)\s*${isSign}${moreSigns})\d{1,4}[-/]\d{1,2}[-/]\d{1,4}${wordEnd}|(?<=(?:error|code|lỗi|\bloi|mã)\s*${isSign}${moreSigns})0x[0-9a-f]+${wordEnd}`;
 // "mật khẩu của tôi là …", "password for VPN is …": words may stand between the label and its value.
 const qualifiedSecret = new RegExp(
-  String.raw`((?<![\p{L}\p{N}_])(?:${secretLabels}|passcode|passphrase|pass|mk)(?:[ \t]+[\p{L}\p{N}_.'-]{1,24}){0,5}?\s*${isSign}\s*["']?)` +
+  String.raw`((?<![\p{L}\p{N}_])(?:${secretLabels}|passcode|passphrase|pass|mk)(?:[ \t]+[\p{L}\p{N}_.'-]{1,24}){0,5}?\s*${isSign}${moreSigns}["']?)${pastSigns}` +
   // Links stay readable; other values need a digit or symbol, so ordinary words after ":" are kept.
   String.raw`(?!${announcedNote}|https?://|(?<=https?:)//|\[REDACTED)(?=[^\s,;]*[0-9!@#$%^&*])[^\s,;]{4,}`, "giu");
 // One Vietnamese word has at most seven letters, so a longer or plain-ASCII run after "của tôi là" is a value.
 const ownSecret = new RegExp(
-  String.raw`((?<![\p{L}\p{N}_])(?:${secretLabels}|mk)(?:\s+(?:của (?:tôi|mình|em|tớ)|cua (?:toi|minh|em|to)|mới|moi|cũ|hiện tại|hien tai))+\s*${isSign}\s*["']?)` +
+  String.raw`((?<![\p{L}\p{N}_])(?:${secretLabels}|mk)(?:\s+(?:của (?:tôi|mình|em|tớ)|cua (?:toi|minh|em|to)|mới|moi|cũ|hiện tại|hien tai))+\s*${isSign}${moreSigns}["']?)${pastSigns}` +
   String.raw`(?!${stateNotes}|(?:không|khong)\s+\p{L})(?:[!-+\--:<-~]{4,}(?=[\s,;]|$)|[^\s,;]{8,})`, "giu");
+
+// "Mật khẩu wifi Abc@12345 …": one word names the place and the value follows without a sign.
+const namedSecret = new RegExp(
+  String.raw`((?<![\p{L}\p{N}_])(?:password|passwd|mật khẩu|mat khau|mk)\s+[\p{L}\p{N}_-]{1,24}\s+)(?!https?://|\[REDACTED)(?=[^\s,;]*\d)(?=[^\s,;]*\p{L})(?=[^\s,;]*[!@#$%^&*])[^\s,;]{6,}`, "giu");
 
 // Redact before extraction, persistence, audit and response. Never retain the original secret.
 export function redact(text: string): { text: string; markers: string[] } {
@@ -40,7 +48,7 @@ export function redact(text: string): { text: string; markers: string[] } {
     "[REDACTED_PRIVATE_KEY]",
   );
   replace(
-    /\b(?:sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9_]{8,}|github_pat_[A-Za-z0-9_]+|(?:AKIA|ASIA)[A-Z0-9]{16})\b/g,
+    /\b(?:sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9_]{8,}|glpat-[A-Za-z0-9_-]{8,}|xox[a-z]-[A-Za-z0-9-]{8,}|AIza[A-Za-z0-9_-]{30,}|github_pat_[A-Za-z0-9_]+|(?:AKIA|ASIA)[A-Z0-9]{16})\b/g,
     "TOKEN",
     "[REDACTED_TOKEN]",
   );
@@ -52,13 +60,16 @@ export function redact(text: string): { text: string; markers: string[] } {
     },
   );
   safe = safe.replace(
-    /((?:mã xác minh|ma xac minh|mã otp|ma otp|\botp|verification code|one[ -]time code)\s*["']?\s*(?::|=|là|la|is)?\s*["']?)[0-9](?:[ -]?[0-9]){3,9}(?![ -]*[0-9])/gi,
+    /((?:mã xác minh|ma xac minh|mã otp|ma otp|\botp|verification code|one[ -]time code)\s*(?:["']\s*)?(?:(?::|=|là|la|is)\s*)?["']?)[0-9](?:[ -]?[0-9]){3,9}(?![ -]*[0-9])/gi,
     (_, prefix: string) => {
       markers.add("VERIFICATION_CODE");
       return prefix + "[REDACTED_VERIFICATION_CODE]";
     },
   );
   replace(/\bBearer\s+[^\s,;]+/gi, "TOKEN", "Bearer [REDACTED_TOKEN]");
+  replace(/(?<=\bAuthorization\s*["']?\s*[:=]\s*["']?)Basic\s+[A-Za-z0-9+/=_-]+/gi, "TOKEN", "Basic [REDACTED_TOKEN]");
+  replace(/\bhttps:\/\/hooks\.slack\.com\/[^\s,;]+/gi, "TOKEN", "[REDACTED_TOKEN]");
+  replace(/(?<=\s(?:-u|--user)[ =]["']?)[^\s:"']+:[^\s"']+/g, "CONNECTION_CREDENTIAL", "[REDACTED]");
   replace(
     /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g,
     "TOKEN",
@@ -81,12 +92,13 @@ export function redact(text: string): { text: string; markers: string[] } {
       return prefix + "[REDACTED]";
     },
   );
-  for (const pattern of [ownSecret, qualifiedSecret]) safe = safe.replace(pattern, (_, prefix: string) => {
+  for (const pattern of [ownSecret, qualifiedSecret, namedSecret]) safe = safe.replace(pattern, (_, prefix: string) => {
     markers.add("SECRET_VALUE");
     return prefix + "[REDACTED]";
   });
   safe = safe.replace(
-    /(\b[a-z][a-z0-9+.-]*:\/\/)[^\s/@:]+:[^\s/@]+@/gi,
+    // A database password may itself contain "/" or "@"; a web link may have both in its path.
+    /(\b[a-z][a-z0-9+.-]*:\/\/)[^\s/@:]+:(?:(?<!https?:\/\/[^\s/@:]+:)[^\s]+|[^\s/@]+)@/gi,
     (_, protocol: string) => {
       markers.add("CONNECTION_CREDENTIAL");
       return protocol + "[REDACTED]@";
@@ -95,7 +107,7 @@ export function redact(text: string): { text: string; markers: string[] } {
   // Only explicit labels and bounded formats: unlabeled numbers may be ticket
   // IDs/resources. These masks neither validate identity nor anonymize all PII.
   safe = safe.replace(
-    /((?:\bCCCD|căn cước(?: công dân)?|can cuoc(?: cong dan)?)\s*["']?\s*(?:[:=]|là|la|is)?\s*["']?)[0-9](?:[ .-]?[0-9]){11}(?![ .-]*[0-9])/gi,
+    /((?:\bCCCD|căn cước(?: công dân)?|can cuoc(?: cong dan)?)\s*(?:["']\s*)?(?:(?:[:=]|là|la|is)\s*)?["']?)[0-9](?:[ .-]?[0-9]){11}(?![ .-]*[0-9])/gi,
     (_, prefix: string) => {
       markers.add("LABELED_IDENTITY_NUMBER");
       return prefix + "[REDACTED_IDENTITY_NUMBER]";

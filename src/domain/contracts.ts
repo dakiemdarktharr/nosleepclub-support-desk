@@ -170,16 +170,18 @@ export type Decision = {
   approvalReference?: string;
   subrequestOutcomes: SubrequestOutcome[];
 };
-export type RequestStatus =
-  | "RECEIVED"
-  | "PROCESSING"
-  | "AUTO_APPROVED"
-  | "NEEDS_INFORMATION"
-  | "ESCALATED"
-  | "APPROVED_BY_HUMAN"
-  | "REJECTED"
-  | "STOPPED"
-  | "COMPLETED";
+export const requestStatuses = [
+  "RECEIVED",
+  "PROCESSING",
+  "AUTO_APPROVED",
+  "NEEDS_INFORMATION",
+  "ESCALATED",
+  "APPROVED_BY_HUMAN",
+  "REJECTED",
+  "STOPPED",
+  "COMPLETED",
+] as const;
+export type RequestStatus = (typeof requestStatuses)[number];
 export type FeedbackSentiment = "positive" | "neutral" | "negative";
 export type SentimentAssessment = {
   sentiment: FeedbackSentiment;

@@ -14,12 +14,16 @@ type RateWindow = { startedAt: number; count: number };
 type SupportHttpRuntime = { supportRateLimits?: Map<string, RateWindow> };
 const httpRuntime = globalThis as typeof globalThis & SupportHttpRuntime;
 
+// ID-only/public reviewer is an explicit demo, not an organization login.
+// Fail closed instead of exposing corporate data in an unimplemented private mode.
+export function requirePublicDemoMode() {
+  if (process.env.NODE_ENV === "production" && process.env.SUPPORT_ACCESS_MODE !== "public-demo")
+    throw new SupportError("ORGANIZATION_AUTH_REQUIRED", "Cần cấu hình xác thực và phân quyền tổ chức trước khi vận hành với dữ liệu thật.", 403);
+}
+
 export async function supportApi(work: () => Promise<unknown>, status = 200) {
   try {
-    // ID-only/public reviewer is an explicit demo, not an organization login.
-    // Fail closed instead of exposing corporate data in an unimplemented private mode.
-    if (process.env.NODE_ENV === "production" && process.env.SUPPORT_ACCESS_MODE !== "public-demo")
-      throw new SupportError("ORGANIZATION_AUTH_REQUIRED", "Cần cấu hình xác thực và phân quyền tổ chức trước khi vận hành với dữ liệu thật.", 403);
+    requirePublicDemoMode();
     return successResponse(await work(), { status });
   } catch (error) {
     if (error instanceof SupportError)

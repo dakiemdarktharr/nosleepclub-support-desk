@@ -1,6 +1,7 @@
 import type { VerifyRun } from "@/domain/verification";
 import { supportDatabase, SupportError } from "./support-repository";
 import { scopedMap } from "./data-scope";
+import { indexOnce } from "./index-once";
 const runtime = globalThis as typeof globalThis & {
   supportVerifyRuns?: Map<string, VerifyRun>;
 };
@@ -8,8 +9,14 @@ const memory = () =>
   scopedMap<VerifyRun>("verifyRuns", () => (runtime.supportVerifyRuns ??= new Map()));
 export async function insertVerifyRun(run: VerifyRun) {
   const db = supportDatabase();
-  if (db) await db.collection<VerifyRun>("v3_verify_runs").insertOne(run);
-  else memory().set(run.id, structuredClone(run));
+  if (db) {
+    const collection = db.collection<VerifyRun>("v3_verify_runs");
+    await indexOnce("v3_verify_runs", () => Promise.all([
+      collection.createIndex({ id: 1 }),
+      collection.createIndex({ createdAt: -1 }),
+    ]));
+    await collection.insertOne(run);
+  } else memory().set(run.id, structuredClone(run));
   return run;
 }
 export async function getVerifyRun(id: string): Promise<VerifyRun> {
