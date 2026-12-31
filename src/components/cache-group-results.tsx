@@ -36,7 +36,7 @@ export function CacheGroupResults({ run }: { run: VerifyRun }) {
           <p>HIT: {group.hits} · MISS: {group.misses} · BYPASS: {group.bypasses}</p>
           {group.unavailable > 0 && <p>{t("Chưa có kết quả cache: ")}{group.unavailable}{t(" yêu cầu đã chạy.")}</p>}
           <details>
-            <summary>Xem {group.items.length}{t(" yêu cầu và kết quả")}</summary>
+            <summary>{t(`Xem ${group.items.length} yêu cầu và kết quả`)}</summary>
             <ol className="mt-3 space-y-3">
               {group.items.map(item => (
                 <li key={item.caseId} className="rounded border border-line p-3 space-y-2 break-words">

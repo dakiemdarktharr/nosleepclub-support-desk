@@ -25,6 +25,10 @@ export function Loader() {
     const done = window.setTimeout(() => setState("gone"), 620);
     return () => window.clearTimeout(done);
   }, [state]);
+  useEffect(() => {
+    // Coming back to the home page from another page is not a first visit.
+    if (state === "gone") document.documentElement.dataset.visited = "";
+  }, [state]);
   if (state === "gone") return null;
   return <div className="loader" data-state={state} role="status">
     <span className="sr-only">{pick("Connecting", "Đang kết nối")}</span>

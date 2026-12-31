@@ -189,7 +189,7 @@ Nếu preview ghi “Dự phòng theo luật”, đọc **Vì sao dùng dự ph�
   Vercel → vng-support → Settings → Environment Variables → Production,
   rồi triển khai lại để nhận biến mới. Không gửi key qua chat/Git/log.
 - `NOT_CONFIGURED`: thiếu provider/model/API key.
-- `BUDGET_EXHAUSTED`: chỉ còn ở dữ liệu lịch sử hoặc test-only; production hiện không chặn theo ngân sách ngày của ứng dụng.
+- `BUDGET_EXHAUSTED`: đã hết hạn mức ngày của ứng dụng nêu trên, hoặc không ghi được bộ đếm; tính lại lúc 0 giờ UTC.
 - `RATE_LIMIT`/`TIMEOUT`: thử lại sau; không retry vô hạn.
 - Output/evidence không hợp lệ: giữ fallback có nhãn và kiểm tra log đã lọc;
   không bỏ validation để ép nhãn `model`.

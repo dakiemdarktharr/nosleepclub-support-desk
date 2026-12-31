@@ -58,6 +58,11 @@ test("test cache system runs 42 real cases and restores grouped statistics", asy
   await group.getByText("Xem 7 yêu cầu và kết quả", { exact: true }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("region", { name: "Thống kê kết quả cache", exact: true }).screenshot({ path: `artifacts/cache-groups-${info.project.name}.png` });
+  // The same counts in English, with no Vietnamese left over.
+  await page.context().addCookies([{ name: "vng-lang", value: "en", url: page.url() }]);
+  await page.reload();
+  await expect(page.getByText("42 of 42 cases", { exact: true })).toBeVisible();
+  await expect(page.getByText("See 7 requests and results", { exact: true })).toHaveCount(4);
   await page.getByLabel("Bộ kiểm thử").selectOption("de-a-v3");
   await expect(page.getByRole("region", { name: "Thống kê kết quả cache", exact: true })).toHaveCount(0);
   await page.goto(saved);
