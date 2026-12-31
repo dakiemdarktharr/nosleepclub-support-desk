@@ -151,8 +151,8 @@ export async function supportPage(
   if (db) await ensureSupportRequestIndexes(db);
   const collection = db?.collection<Row>("v3_support_requests");
   const filter = filterFor(query);
-  const rows = collection
-    ? await collection
+  const pageRows = collection
+    ? collection
         .find(filter, {
           projection: {
             "data.id": 1,
@@ -185,9 +185,11 @@ export async function supportPage(
         )
         .slice(query.cursor, query.cursor + query.limit)
         .map((data) => ({ data }));
-  const total = collection
-    ? await collection.countDocuments(filter)
-    : (await memoryRows(query)).length;
+  // The page and its total do not depend on each other.
+  const [rows, total] = await Promise.all([
+    pageRows,
+    collection ? collection.countDocuments(filter) : memoryRows(query).then((all) => all.length),
+  ]);
   return {
     items: rows.map(({ data: row }) => ({
       division: requestDivision(row),

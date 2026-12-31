@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { indexOnce } from "@/lib/index-once";
 import { redact } from "@/domain/redaction";
 import { normalize } from "@/domain/text";
 import { callModel, type ModelOptions } from "@/lib/support-model";
@@ -63,7 +64,7 @@ export async function summarizeReviewRequest(id: string, value: unknown, options
           if ((await getSupportRequest(id))?.version !== version) throw new SupportError("VERSION_CONFLICT", "Hồ sơ vừa thay đổi. Tải lại để tóm tắt.", 409);
           try {
             if (collection) {
-              await collection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+              await indexOnce("v3_support_reviewer_summaries", () => collection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }));
               await collection.updateOne({ _id: key }, { $set: result }, { upsert: true });
             } else { if (local.size >= 200) local.delete(local.keys().next().value!); local.set(key, result); }
           } catch { /* Valid fresh summary is still usable when the optional cache cannot write. */ }

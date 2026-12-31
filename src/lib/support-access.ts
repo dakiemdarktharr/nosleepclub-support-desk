@@ -2,6 +2,7 @@ import type { SupportRequest } from "@/domain/contracts";
 import { withDataScope, type DataScope } from "./data-scope";
 import { withDemoSandbox } from "./demo-sandbox";
 import { requireIdentitySession, sessionToken } from "./identity-auth";
+import { intakeSession } from "./intake-session";
 import { clientKey } from "./client-key";
 import { accountHeader } from "./browser-api";
 import { getSupportRequest, SupportError } from "./support-repository";
@@ -16,9 +17,9 @@ export type Viewer =
 
 /** Stored data needs a session; "reviewer" additionally needs the operator-assigned
  * role on a session that was opened with the admin secret (checked in identity-auth). */
-async function sessionViewer(request: Request): Promise<Viewer> {
+async function sessionViewer(request: Request, readSession = requireIdentitySession): Promise<Viewer> {
   if (!sessionToken(request)) return { tier: "anonymous" };
-  const { employee } = await requireIdentitySession(request);
+  const { employee } = await readSession(request);
   return { tier: employee.roles.includes("identity-admin") ? "reviewer" : "employee", employeeId: employee.id };
 }
 /** For pages that also serve visitors: an expired session is simply anonymous. */
@@ -60,7 +61,7 @@ export async function asIntake<T>(request: Request, body: unknown, work: () => P
   const value = (body && typeof body === "object" ? body : {}) as { requesterMode?: unknown; verifyRunId?: unknown };
   const guest = value.requesterMode === "guest";
   if (!guest) requireSessionShownOnPage(request);
-  const viewer: Viewer = guest ? { tier: "anonymous" } : await sessionViewer(request);
+  const viewer: Viewer = guest ? { tier: "anonymous" } : await sessionViewer(request, intakeSession);
   if (viewer.tier === "reviewer" || (viewer.tier === "employee" && !value.verifyRunId))
     return withDataScope(liveScope(request, viewer.tier), work);
   return withDemoSandbox(request, {}, work);
