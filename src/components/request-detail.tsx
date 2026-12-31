@@ -121,6 +121,8 @@ export function RequestDetail({ id }: { id: string }) {
       request.status,
     );
   const latest = request?.assistance.at(-1);
+  // A newer guide may have fewer steps than the one the choice was made on.
+  const chosenStep = latest && step < latest.stepByStepInstructions.length ? step : 0;
   const canGuide = request?.status === "AUTO_APPROVED" && !!latest;
   const currentNote =
     request?.status === "REJECTED"
@@ -241,7 +243,7 @@ export function RequestDetail({ id }: { id: string }) {
                   </div>
                   <div className="explain-controls">
                     <label>{t("Bước cần giải thích")}<select
-                        value={step}
+                        value={chosenStep}
                         onChange={(event) =>
                           setStep(Number(event.target.value))
                         }
@@ -255,7 +257,7 @@ export function RequestDetail({ id }: { id: string }) {
                     <Button
                       variant="secondary"
                       onClick={() =>
-                        void update("feedback", { choice: "EXPLAIN", step })
+                        void update("feedback", { choice: "EXPLAIN", step: chosenStep })
                       }
                     >{t("C. Giải thích bước này")}</Button>
                   </div>

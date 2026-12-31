@@ -10,6 +10,8 @@ import {
 import { requestKinds, serviceGroups } from "./contracts";
 import { isEmployeeIdentityField, normalizeEmployeeId } from "./employee-identity";
 
+/** The longest description one request can hold, including what the sender adds later. */
+export const maxRequestText = 6000;
 export const supportInputSchema = z
   .object({
     requesterMode: z.literal("guest").optional(),
@@ -17,7 +19,7 @@ export const supportInputSchema = z
     mode: z.enum(["freeform", "structured"]).default("freeform"),
     serviceGroup: z.enum(serviceGroups).default("OTHER"),
     requestKind: z.enum(requestKinds).optional(),
-    rawText: z.string().trim().max(6000).default(""),
+    rawText: z.string().trim().max(maxRequestText).default(""),
     fields: z
       .record(z.string().trim().max(300))
       .default({})

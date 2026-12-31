@@ -600,6 +600,7 @@ export async function extractWithModel(
   }
 }
 
+const minEvidenceQuote = 8;
 export async function createAssistance(
   request: CanonicalRequest,
   useModel: boolean,
@@ -626,6 +627,11 @@ export async function createAssistance(
       canPassToAdmin: z.literal(true),
     })
     .strict();
+  // Offer only quotes that the answer check below accepts; a shorter one would waste the call.
+  const quotes = [...new Set(request.evidence.map((item) => item.quote.slice(0, 500)))]
+    .filter((quote) => quote.length >= minEvidenceQuote);
+  if (!quotes.length)
+    return { ...template, source: "deterministic", timestamp: new Date().toISOString() };
   let trace: ModelCallTrace | undefined;
   const value = await callModel(
     {
@@ -648,7 +654,7 @@ export async function createAssistance(
           nextQuestion: { type: "string" },
           evidenceQuote: {
             type: "string",
-            enum: request.evidence.map((item) => item.quote.slice(0, 500)),
+            enum: quotes,
           },
         },
         required: [
@@ -698,7 +704,7 @@ export async function createAssistance(
         .max(6),
       expectedResult: z.string().trim().min(10).max(500),
       nextQuestion: z.string().trim().min(8).max(300),
-      evidenceQuote: z.string().min(8).max(500),
+      evidenceQuote: z.string().min(minEvidenceQuote).max(500),
     })
     .strict()
     .safeParse(decoded);

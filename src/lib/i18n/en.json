@@ -2,6 +2,7 @@
   "Không tìm thấy chức năng.": "That page doesn't exist.",
   "OTP đã được bỏ khỏi bản demo. Đăng nhập lại bằng ID.": "One-time codes are no longer used. Sign in with your ID.",
   "Không tìm thấy yêu cầu.": "Request not found.",
+  "Nội dung đã gửi cộng phần bổ sung dài quá 6.000 ký tự. Rút gọn phần bổ sung, chỉ điền các ô còn thiếu, hoặc gửi yêu cầu mới.": "Your request plus this addition is longer than 6,000 characters. Shorten the addition, fill in only the missing fields, or send a new request.",
   "Không tải được lịch sử.": "Couldn't load the history.",
   "Không tải được số liệu.": "Couldn't load the numbers.",
   "LỊCH SỬ XỬ LÝ": "History",
