@@ -35,7 +35,7 @@ import {
   type RequestKind,
   type Assistance,
 } from "@/domain/contracts";
-import { browserApi } from "@/lib/browser-api";
+import { accountHeader, browserApi, BrowserApiError } from "@/lib/browser-api";
 import { Alert, Button, Spinner, Textarea } from "@/components/ui";
 import { ExchangeBoard } from "@/components/exchange/exchange-board";
 import { lineForDecision, lineForText } from "@/components/exchange/route-line";
@@ -72,15 +72,20 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
   const router = useRouter();
   const [account, setAccount] = useState<{ id: string; assurance: string } | null>(null);
   const [sessionChecked, setSessionChecked] = useState(guest);
+  const [sessionEnded, setSessionEnded] = useState(false);
+  const signedIn = account !== null;
   useEffect(() => {
-    if (guest) return;
+    if (guest || signedIn) return;
     let active = true;
-    void identityApi<{ id: string; assurance: string; department?: string }>("session").then((session) => {
-      if (active) { setAccount(session); setInput((current) => ({ ...current, fields: { ...current.fields, employeeId: session.id, ...(session.department ? { department: session.department } : {}) } })); }
+    const check = () => void identityApi<{ id: string; assurance: string; department?: string }>("session").then((session) => {
+      if (active) { setAccount(session); setPreview(null); setInput((current) => ({ ...current, fields: { ...current.fields, employeeId: session.id, ...(session.department ? { department: session.department } : {}) } })); }
     }).catch(() => { /* Public judge demo remains available without an account. */ })
       .finally(() => { if (active) setSessionChecked(true); });
-    return () => { active = false; };
-  }, [guest]);
+    check();
+    // Signing in on another tab turns this page's next request into a real one; the note must say so.
+    window.addEventListener("focus", check);
+    return () => { active = false; window.removeEventListener("focus", check); };
+  }, [guest, signedIn]);
   const [input, setInput] = useState<SupportInput>({
     ...(guest ? { requesterMode: "guest" as const } : {}),
     mode: "freeform",
@@ -120,8 +125,16 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
     setPreview(null);
     setError("");
   }
+  const accountHeaders = account ? { [accountHeader]: account.id } : undefined;
+  function showError(cause: unknown, fallback: string) {
+    const ended = cause instanceof BrowserApiError && cause.code === "AUTHENTICATION_REQUIRED";
+    setSessionEnded(ended);
+    setError(ended ? "Phiên đăng nhập đã hết nên chưa có gì được gửi. Nội dung vẫn còn trên trang này."
+      : cause instanceof Error ? cause.message : fallback);
+  }
   async function analyze() {
     if (busy) return;
+    setSessionEnded(false);
     const identityError = guest ? "" : employeeIdentityError(input.fields);
     if (identityError) {
       setError(identityError);
@@ -143,36 +156,29 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
         ...input,
         previewId: undefined,
         idempotencyKey: crypto.randomUUID(),
-      });
+      }, accountHeaders);
       setInput(value.input);
       setPreview(value);
     } catch (error) {
-      setError(
-        error instanceof Error
-          ? error.message
-          : "Chưa thể kiểm tra thông tin. Thử lại.",
-      );
+      showError(error, "Chưa thể kiểm tra thông tin. Thử lại.");
     } finally {
       setBusy(false);
     }
   }
   async function submit() {
     if (!preview || busy) return;
+    setSessionEnded(false);
     setBusy(true);
     setError("");
     try {
       const row = await browserApi<SupportRequest>("/api/support/requests", {
         ...preview.input,
         confirmed: true,
-      });
+      }, accountHeaders);
       if (guest) rememberGuestRequest(row.id);
       router.push(`/requests/${row.id}`);
     } catch (error) {
-      setError(
-        error instanceof Error
-          ? error.message
-          : "Chưa gửi được. Nội dung của bạn vẫn được giữ lại.",
-      );
+      showError(error, "Chưa gửi được. Nội dung của bạn vẫn được giữ lại.");
       setBusy(false);
     }
   }
@@ -363,7 +369,7 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
               onChange={(fields) => edit({ fields })}
             />}
           </fieldset>
-          {error && <Alert tone="error">{t(error)}</Alert>}
+          {error && <Alert tone="error">{t(error)}{sessionEnded && <>{" "}<Link href="/login" target="_blank">{t("Đăng nhập lại ở tab mới")}</Link>{t(", rồi quay lại đây và gửi.")}</>}</Alert>}
           {busy && !preview && <AiPending />}
           {preview && (
             <section className="thread" aria-label={t("Kiểm tra dữ kiện")}>
