@@ -26,11 +26,13 @@ export async function summarizeReviewRequest(id: string, value: unknown, options
   if (company) return { version, source: "deterministic", cache: "miss",
     summary: `Yêu cầu có nội dung riêng tư về ${company.label.toLocaleLowerCase("vi")}; ${company.service.team} cần tiếp nhận qua kênh được xác minh.` };
   const fields = Object.fromEntries(Object.entries(request.input.fields).filter(([field]) => !["employeeId", "department"].includes(field)));
-  const context = JSON.parse(redact(JSON.stringify({
-    original: request.originalQuestion || request.input.rawText,
-    latest: request.input.rawText, fields,
-    feedback: request.feedback.slice(-3).map(item => item.replyText).filter(Boolean),
-  })).text) as { original: string; latest: string; fields: Record<string, string>; feedback: string[] };
+  // One value at a time: masking the serialized text could swallow a closing quote and break it.
+  const mask = (value: string) => redact(value).text;
+  const context = {
+    original: mask(request.originalQuestion || request.input.rawText), latest: mask(request.input.rawText),
+    fields: Object.fromEntries(Object.entries(fields).map(([field, value]) => [field, mask(value)])),
+    feedback: request.feedback.slice(-3).flatMap(item => item.replyText ? [mask(item.replyText)] : []),
+  };
   const source = [context.original, context.latest, ...Object.values(context.fields), ...context.feedback].join("\n");
   const data = JSON.stringify(context), model = process.env.AI_MODEL || "";
   const key = createHash("sha256").update(JSON.stringify(["review-summary-v1", id, data, process.env.AI_PROVIDER || "mock", model])).digest("hex");
