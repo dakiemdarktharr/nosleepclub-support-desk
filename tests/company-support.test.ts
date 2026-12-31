@@ -47,6 +47,18 @@ it("all internal specialties map to exactly three parent divisions and have expl
   }
 });
 
+it.each(["Chưa rõ", "chưa rõ", "CHUA RO", "unknown", "N/A"])("still asks for a company fact answered with %s", (answer) => {
+  const group = companyServiceGroups.find(name => companyServices[name].topics.some(topic => !topic.private && !topic.urgent && topic.required.length))!;
+  const topic = companyServices[group].topics.find(item => !item.private && !item.urgent && item.required.length)!;
+  const ask = (value: string) => {
+    const safe = prepareInput({ requesterMode: "guest", mode: "structured", serviceGroup: group, idempotencyKey: crypto.randomUUID(),
+      fields: { intentLabel: topic.id, ...Object.fromEntries(topic.required.map(field => [field, value])) } });
+    return evaluatePolicy(extractIntake(safe.input, safe.markers));
+  };
+  expect(ask("Tháng hiện tại").action).toBe("ESCALATE");
+  expect(ask(answer)).toMatchObject({ action: "NEEDS_INFORMATION", missingFields: expect.arrayContaining([...topic.required]) });
+});
+
 it("routes by the requested service rather than the employee's department", async () => {
   const row = await submitSupport({ rawText: "Tôi cần rà soát hợp đồng dịch vụ", fields: { employeeId: "demo-emp-123", department: "engineering" }, confirmed: true, idempotencyKey: crypto.randomUUID() });
   expect(row.decision?.division).toBe("COMMERCIAL");

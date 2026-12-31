@@ -88,6 +88,19 @@ it("E08 contextual model output uses redacted request evidence and retains vette
     guidanceTemplate(request).stepByStepInstructions[0],
   );
 });
+it("offers the model only evidence quotes that its answer may use", async () => {
+  const request = extractIntake(input("VPN timeout trên Windows"));
+  const calls: ModelCall[] = [];
+  const run = async (call: ModelCall) => { calls.push(call); throw new Error("stop after the call"); };
+  const evidence = [{ field: "os", quote: "Windows" }, { field: "intentLabel", quote: "VPN timeout trên Windows" }];
+  await createAssistance({ ...request, evidence }, true, { run }).catch(() => undefined);
+  expect(calls[0].responseSchema).toMatchObject({ properties: { evidenceQuote: { enum: ["VPN timeout trên Windows"] } } });
+
+  // Nothing usable to quote: the reviewed guide is returned without a call that could only fail.
+  const guide = await createAssistance({ ...request, evidence: [{ field: "os", quote: "Windows" }] }, true, { run });
+  expect(calls).toHaveLength(1);
+  expect(guide).toMatchObject({ source: "deterministic", stepByStepInstructions: guidanceTemplate(request).stepByStepInstructions });
+});
 it("untrusted model prose cannot inject diagnosis or fixes for a topic without server diagnosis", async () => {
   const request = extractIntake(input("Tôi tắt máy tính được không?"));
   const template = guidanceTemplate(request);

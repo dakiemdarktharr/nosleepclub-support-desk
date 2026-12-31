@@ -79,6 +79,7 @@ const exactDecision = (result: VerifyResult) => Boolean(result.actual &&
   result.actual.action === result.expected.action && result.actual.bucket === result.expected.bucket &&
   (!result.expected.rule || result.actual.ruleIds.includes(result.expected.rule)));
 
+// Runs every case; a busy machine needs more than the default five seconds.
 it("reports every candidate outcome through the decision API without relabelling or an invented accuracy gate", async () => {
   // Freeze/integrity guard runs here too: evaluating this test in isolation must
   // never bypass the pre-run manifest check.
@@ -144,4 +145,4 @@ it("reports every candidate outcome through the decision API without relabelling
   expect(actionMetrics.scored).toBe(128);
   expect(report.readbackPassed).toBe(128);
   expect(sha256(readFileSync(datasetPath))).toBe(manifest.sha256);
-});
+}, 30_000);

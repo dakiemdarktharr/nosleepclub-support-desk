@@ -24,6 +24,7 @@ import { createAssistanceWithFallback as createAssistance, modelFailure, type Mo
 import { completeAnalysis, auditEvent, prepareInput } from "./support";
 import { verifyApproval } from "./approvals";
 import { isEmployeeIdentityField } from "@/domain/employee-identity";
+import { maxRequestText } from "@/domain/input";
 
 const reviewSchema = z
   .object({
@@ -410,7 +411,7 @@ const clarificationSchema = z
   .object({
     version: z.number().int().nonnegative(),
     rawText: z.string().trim().max(6000).default(""),
-    fields: z.record(z.string().max(300)).default({}),
+    fields: z.record(z.string(), z.string().max(300)).default({}),
   })
   .strict();
 export async function clarifySupport(id: string, value: unknown, options: ModelOptions = {}) {
@@ -443,9 +444,17 @@ export async function clarifySupport(id: string, value: unknown, options: ModelO
     current.decision?.missingFields.includes("resetType") &&
     /\b(?:restart|reboot|khoi dong lai)\b/.test(clarificationText) &&
     /\b(?:khong|not)\s+factory reset\b/.test(clarificationText);
+  const rawText = [current.input.rawText, input.rawText].filter(Boolean).join("\n");
+  // Never shorten either part silently: a dropped sentence could hold a risk or a decision.
+  if (input.rawText && rawText.length > maxRequestText)
+    throw new SupportError(
+      "TEXT_TOO_LONG",
+      "Nội dung đã gửi cộng phần bổ sung dài quá 6.000 ký tự. Rút gọn phần bổ sung, chỉ điền các ô còn thiếu, hoặc gửi yêu cầu mới.",
+      422,
+    );
   const safe = prepareInput({
     ...current.input,
-    rawText: [current.input.rawText, input.rawText].filter(Boolean).join("\n"),
+    rawText,
     fields: {
       ...current.input.fields,
       // The sender identity decides who may open this ticket; a reply cannot change it.

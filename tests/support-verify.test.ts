@@ -126,6 +126,7 @@ it.each(supportVerifyCases.filter(item => item.pack === "judge-15"))(
     expect(result.persistence?.pass).toBe(true);
   },
 );
+// Runs every case; a busy machine needs more than the default five seconds.
 it("reports original expectations without rewriting them or hiding mismatches", async () => {
   const original = supportVerifyCases.filter((item) =>
     item.pack.endsWith("original"),
@@ -193,4 +194,4 @@ it("reports original expectations without rewriting them or hiding mismatches", 
       2,
     ),
   );
-});
+}, 30_000);

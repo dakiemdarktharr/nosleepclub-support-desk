@@ -19,6 +19,8 @@ import { GET as metrics } from "@/app/api/support/metrics/route";
 import { GET as runs, POST as createRun } from "@/app/api/support/verify-runs/route";
 import { GET as run } from "@/app/api/support/verify-runs/[id]/route";
 import { POST as runCase } from "@/app/api/support/verify-runs/[id]/cases/route";
+import { accountHeader } from "@/lib/browser-api";
+import { POST as preview } from "@/app/api/support/preview/route";
 import { startIdentityLogin, requireIdentitySession, identityCookie } from "@/lib/identity-auth";
 import { getSupportRequest, listSupportRequests, resetSupportTestStore, reserveModelAttempt } from "@/lib/support-repository";
 import { resetDemoSandboxesForTest } from "@/lib/demo-sandbox";
@@ -26,7 +28,7 @@ import { reserveDailyModelCall, resetModelBudgetForTest } from "@/lib/model-budg
 import { demoCookie, demoCookiePattern, newDemoToken } from "@/lib/demo-cookie";
 
 // Unlike the workflow suites, this one keeps the real access layer.
-const fake = vi.hoisted(() => ({ rows: {} as Record<string, Record<string, unknown>[]>, down: false }));
+const fake = vi.hoisted(() => ({ rows: {} as Record<string, Record<string, unknown>[]>, down: false, reads: [] as string[] }));
 vi.mock("@/lib/identity-store", () => {
   const match = (row: Record<string, unknown>, query: Record<string, unknown>) =>
     Object.entries(query).every(([key, value]) =>
@@ -36,7 +38,7 @@ vi.mock("@/lib/identity-store", () => {
   const db = { collection: (name: string) => {
     const rows = fake.rows[name] ??= [];
     return {
-      findOne: async (query: Record<string, unknown>) => structuredClone(rows.find((row) => match(row, query)) ?? null),
+      findOne: async (query: Record<string, unknown>) => { fake.reads.push(name); return structuredClone(rows.find((row) => match(row, query)) ?? null); },
       insertOne: async (row: Record<string, unknown>) => { rows.push(structuredClone(row)); return { acknowledged: true }; },
       findOneAndUpdate: async (query: Record<string, unknown>, update: Record<string, Record<string, unknown>>) => {
         let row = rows.find((item) => match(item, query));
@@ -255,6 +257,32 @@ describe("signed-in access to stored tickets", () => {
     for (const who of [jar, owner]) {
       expect((await detail(http(who, `/api/support/requests/${id}`), at(id))).status).toBe(503);
     }
+  });
+
+  it("reads the session of one request once, and of the next request again", async () => {
+    const owner = await signedIn("alphanv");
+    fake.reads = [];
+    await data(await submit(http(owner, "/api/support/requests", ticket("alphanv"))));
+    expect(fake.reads).toEqual(["identity_sessions", "identity_employees"]);
+    fake.rows.identity_sessions = [];
+    expect((await submit(http(owner, "/api/support/requests", ticket("alphanv")))).status).toBe(401);
+  });
+
+  it("refuses, instead of filing as a sample, a request from a page whose session has ended", async () => {
+    const jar = visitor(); // The browser already dropped the expired cookie.
+    const shown = { [accountHeader]: "alphanv" };
+    for (const [send, path] of [[preview, "/api/support/preview"], [submit, "/api/support/requests"]] as const) {
+      const response = await send(http(jar, path, ticket("alphanv"), shown));
+      expect(response.status).toBe(401);
+      expect((await response.json()).error.code).toBe("AUTHENTICATION_REQUIRED");
+    }
+    expect(await listSupportRequests()).toEqual([]);
+    const samples = (await listed(jar)).filter((row) => row.input.fields.employeeId === "alphanv");
+    expect(samples).toEqual([]);
+
+    const again = await signedIn("alphanv");
+    const row = await data<Row>(await submit(http(again, "/api/support/requests", ticket("alphanv"), shown)));
+    expect(await getSupportRequest(row.id)).not.toBeNull();
   });
 
   it("does not let an employee queue reviewer actions or see the queue", async () => {

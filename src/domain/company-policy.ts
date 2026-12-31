@@ -1,12 +1,13 @@
 import type { CanonicalRequest, Decision } from "./contracts";
 import { companyTopic, isCompanyService } from "./company-support";
+import { normalize } from "./text-normalization";
 
 export function companyMissingFacts(request: CanonicalRequest): string[] | null {
   if (!isCompanyService(request.serviceGroup)) return null;
   const found = companyTopic(request.intentLabel);
   if (!found || found.private || found.urgent || request.requestKind === "GUIDANCE") return [];
   return [...new Set([...found.required, ...request.missingFields])].filter(field =>
-    !request.entities[field]?.trim() || /^(?:unknown|n\/a|chua ro)$/i.test(request.entities[field]));
+    !request.entities[field]?.trim() || /^(?:unknown|n\/a|chua ro)$/.test(normalize(request.entities[field]).trim()));
 }
 
 export function companyDecision(request: CanonicalRequest, base: Decision): Decision | null {

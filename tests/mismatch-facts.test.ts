@@ -99,6 +99,15 @@ it("mock preview keeps the extracted data and interval but still asks for absent
   expect(preview.decision).toMatchObject({ action: "NEEDS_INFORMATION", bucket: "MISSING_INFO" });
   expect(preview.decision.missingFields).toEqual(expect.arrayContaining(["provider", "gpuType", "environment", "resourceLifecycle"]));
 });
+it("explains that an addition is too long, and still accepts the missing fields", async () => {
+  vi.stubEnv("AI_PROVIDER", "mock"); vi.stubEnv("MONGODB_URI", ""); vi.stubEnv("SUPPORT_STORAGE", "memory-demo"); resetSupportTestStore();
+  const rawText = "Xin Read access GitHub repo demo/docs để đọc hướng dẫn.".padEnd(5990, " Cảm ơn.");
+  const row = await submitSupport({ ...input(rawText), confirmed: true });
+  await expect(clarifySupport(row.id, { version: row.version, rawText: "Trong bốn giờ, bắt đầu từ sáng mai." }))
+    .rejects.toMatchObject({ code: "TEXT_TOO_LONG", status: 422 });
+  const updated = await clarifySupport(row.id, { version: row.version, fields: { duration: "4 giờ" } });
+  expect(updated.decision?.missingFields).not.toContain("duration");
+});
 it.each(["4 giờ", "trong bốn giờ", "for four hours", "bốn giờ"])("keeps a short duration reply with its pending request: %s", async (rawText) => {
   vi.stubEnv("AI_PROVIDER", "mock"); vi.stubEnv("MONGODB_URI", ""); vi.stubEnv("SUPPORT_STORAGE", "memory-demo"); resetSupportTestStore();
   const row = await submitSupport({ ...input("Xin Read access GitHub repo demo/docs để đọc hướng dẫn."), confirmed: true });

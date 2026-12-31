@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { indexOnce } from "@/lib/index-once";
 import { redact } from "@/domain/redaction";
 import { normalize } from "@/domain/text";
 import { callModel, type ModelOptions } from "@/lib/support-model";
@@ -26,11 +27,13 @@ export async function summarizeReviewRequest(id: string, value: unknown, options
   if (company) return { version, source: "deterministic", cache: "miss",
     summary: `Yêu cầu có nội dung riêng tư về ${company.label.toLocaleLowerCase("vi")}; ${company.service.team} cần tiếp nhận qua kênh được xác minh.` };
   const fields = Object.fromEntries(Object.entries(request.input.fields).filter(([field]) => !["employeeId", "department"].includes(field)));
-  const context = JSON.parse(redact(JSON.stringify({
-    original: request.originalQuestion || request.input.rawText,
-    latest: request.input.rawText, fields,
-    feedback: request.feedback.slice(-3).map(item => item.replyText).filter(Boolean),
-  })).text) as { original: string; latest: string; fields: Record<string, string>; feedback: string[] };
+  // One value at a time: masking the serialized text could swallow a closing quote and break it.
+  const mask = (value: string) => redact(value).text;
+  const context = {
+    original: mask(request.originalQuestion || request.input.rawText), latest: mask(request.input.rawText),
+    fields: Object.fromEntries(Object.entries(fields).map(([field, value]) => [field, mask(value)])),
+    feedback: request.feedback.slice(-3).flatMap(item => item.replyText ? [mask(item.replyText)] : []),
+  };
   const source = [context.original, context.latest, ...Object.values(context.fields), ...context.feedback].join("\n");
   const data = JSON.stringify(context), model = process.env.AI_MODEL || "";
   const key = createHash("sha256").update(JSON.stringify(["review-summary-v1", id, data, process.env.AI_PROVIDER || "mock", model])).digest("hex");
@@ -61,7 +64,7 @@ export async function summarizeReviewRequest(id: string, value: unknown, options
           if ((await getSupportRequest(id))?.version !== version) throw new SupportError("VERSION_CONFLICT", "Hồ sơ vừa thay đổi. Tải lại để tóm tắt.", 409);
           try {
             if (collection) {
-              await collection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+              await indexOnce("v3_support_reviewer_summaries", () => collection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }));
               await collection.updateOne({ _id: key }, { $set: result }, { upsert: true });
             } else { if (local.size >= 200) local.delete(local.keys().next().value!); local.set(key, result); }
           } catch { /* Valid fresh summary is still usable when the optional cache cannot write. */ }
