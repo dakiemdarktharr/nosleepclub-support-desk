@@ -45,6 +45,16 @@ it("does not send private identity fields or raw email into the model context", 
   expect(call.maxCompletionTokens).toBe(500);
 });
 it.each([
+  "VPN không kết nối được, mật khẩu là Abc@12345",
+  "API trả về lỗi 401 với access_token=abc123def456",
+  "VPN không kết nối được, password: \"a b c d\"",
+])("still summarizes a request whose text ends with a masked secret: %s", async (rawText) => {
+  const row = await create(rawText), run = vi.fn(async (call: ModelCall) => { void call; return { summary: "Người gửi báo lỗi khi đăng nhập và cần hỗ trợ.", evidence: ["[REDACTED]"] }; });
+  expect(await summarizeReviewRequest(row.id, { version: row.version }, { run })).toMatchObject({ source: "openai" });
+  expect(JSON.parse(run.mock.calls[0][0].data).original).toContain("[REDACTED]");
+  expect(run.mock.calls[0][0].data).not.toMatch(/Abc@12345|abc123def456|a b c d/);
+});
+it.each([
   { ...valid, evidence: ["invented quotation"] },
   { ...valid, summary: "Người gửi cần kết nối tới cổng 9999." },
   { ...valid, summary: "Yêu cầu đã được duyệt và hoàn thành." },

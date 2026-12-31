@@ -1,3 +1,28 @@
+// A label followed by a plain word about its state is a problem report, not a secret: "password expired".
+// Each word must stand alone, so a value that only starts with one ("expired-2026") is still redacted.
+const wordEnd = String.raw`(?=[.,;:!?)]*(?:\s|$))`;
+const stateWords = String.raw`(?:stored|kept|saved|managed|redacted|masked|secured|encrypted|rotated|generated|configured|expired|expiring|incorrect|wrong|invalid|locked|blocked|rejected|forgotten|missing|required|unknown|correct|sai|đúng|gì)${wordEnd}`;
+const stateNotes = String.raw`${stateWords}|in\s+(?:the\s+)?vault\b|(?:not|no longer)\s+(?:working|accepted|correct|recogni[sz]ed|valid|known|set)${wordEnd}|bao nhiêu${wordEnd}`;
+const afterLabel = String.raw`(?:reset|changed?|updated|setup|policy|field|expires|expiry|manager|management|protection|recovery|windows|outlook|office|github|gitlab|confluence)${wordEnd}`;
+const secretLabels = String.raw`password|passwd|pwd|token|api[ _-]?key|secret|credential|mật khẩu|mat khau`;
+const isSign = String.raw`(?:[:=]|\bis\b|\bl[àa](?=\s))`;
+const labelledSecret = new RegExp(
+  String.raw`\b((?:aws[ _-]?(?:secret[ _-]?access[ _-]?key|access[ _-]?key[ _-]?id|session[ _-]?token)|secret[ _-]?access[ _-]?key|access[ _-]?key[ _-]?id|private[ _-]?key|${secretLabels})\s*["']?\s*${isSign}\s*)(?!${stateNotes})(?:"[^"]*"|'[^']*'|[^\s,;]+)`, "gi");
+const adjacentSecret = new RegExp(
+  String.raw`\b((?:${secretLabels})\s+)(?!${stateWords}|${afterLabel})(?:(?=[^\s,;]*\d)(?=[^\s,;]*\p{L})[^\s,;]{6,}|[A-Za-z0-9_./+@-]{6,}\b)`, "giu");
+// A date or an error code is readable only when the word before it announces one: "changed on: 2026-10-01".
+// "mk wifi: 01-01-1990" and "password for VPN is Admin-2024" are values.
+const announcedNote = String.raw`(?<=(?:\bon|since|until|date|expir\w+|ngày|ngay|hạn|\bhan)\s*${isSign}\s*)\d{1,4}[-/]\d{1,2}[-/]\d{1,4}${wordEnd}|(?<=(?:error|code|lỗi|\bloi|mã)\s*${isSign}\s*)0x[0-9a-f]+${wordEnd}`;
+// "mật khẩu của tôi là …", "password for VPN is …": words may stand between the label and its value.
+const qualifiedSecret = new RegExp(
+  String.raw`((?<![\p{L}\p{N}_])(?:${secretLabels}|passcode|passphrase|pass|mk)(?:[ \t]+[\p{L}\p{N}_.'-]{1,24}){0,5}?\s*${isSign}\s*["']?)` +
+  // Links stay readable; other values need a digit or symbol, so ordinary words after ":" are kept.
+  String.raw`(?!${announcedNote}|https?://|(?<=https?:)//|\[REDACTED)(?=[^\s,;]*[0-9!@#$%^&*])[^\s,;]{4,}`, "giu");
+// One Vietnamese word has at most seven letters, so a longer or plain-ASCII run after "của tôi là" is a value.
+const ownSecret = new RegExp(
+  String.raw`((?<![\p{L}\p{N}_])(?:${secretLabels}|mk)(?:\s+(?:của (?:tôi|mình|em|tớ)|cua (?:toi|minh|em|to)|mới|moi|cũ|hiện tại|hien tai))+\s*${isSign}\s*["']?)` +
+  String.raw`(?!${stateNotes}|(?:không|khong)\s+\p{L})(?:[!-+\--:<-~]{4,}(?=[\s,;]|$)|[^\s,;]{8,})`, "giu");
+
 // Redact before extraction, persistence, audit and response. Never retain the original secret.
 export function redact(text: string): { text: string; markers: string[] } {
   const markers = new Set<string>();
@@ -40,7 +65,7 @@ export function redact(text: string): { text: string; markers: string[] } {
     "[REDACTED_TOKEN]",
   );
   safe = safe.replace(
-    /\b((?:aws[ _-]?(?:secret[ _-]?access[ _-]?key|access[ _-]?key[ _-]?id|session[ _-]?token)|secret[ _-]?access[ _-]?key|access[ _-]?key[ _-]?id|password|passwd|pwd|token|api[ _-]?key|secret|credential|mật khẩu|mat khau|private[ _-]?key)\s*["']?\s*(?:[:=]|\bis\b|là(?=\s))\s*)(?!(?:stored|kept|saved|managed|redacted|masked|secured|encrypted|rotated|generated|configured)\b|in\s+(?:the\s+)?vault\b)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi,
+    labelledSecret,
     (_, prefix: string) => {
       markers.add("SECRET_VALUE");
       return prefix + "[REDACTED]";
@@ -50,12 +75,16 @@ export function redact(text: string): { text: string; markers: string[] } {
   // support phrases such as "password reset" intact, but redact value-like
   // material before it reaches extraction, persistence, audit or a model.
   safe = safe.replace(
-    /\b((?:password|passwd|pwd|token|api[ _-]?key|secret|credential|mật khẩu|mat khau)\s+)(?!reset\b|change\b|setup\b|policy\b|field\b|stored\b|kept\b|saved\b|managed\b|redacted\b|masked\b|secured\b|encrypted\b|rotated\b|generated\b|configured\b)([A-Za-z0-9_./+@-]{6,})\b/gi,
+    adjacentSecret,
     (_, prefix: string) => {
       markers.add("SECRET_VALUE");
       return prefix + "[REDACTED]";
     },
   );
+  for (const pattern of [ownSecret, qualifiedSecret]) safe = safe.replace(pattern, (_, prefix: string) => {
+    markers.add("SECRET_VALUE");
+    return prefix + "[REDACTED]";
+  });
   safe = safe.replace(
     /(\b[a-z][a-z0-9+.-]*:\/\/)[^\s/@:]+:[^\s/@]+@/gi,
     (_, protocol: string) => {

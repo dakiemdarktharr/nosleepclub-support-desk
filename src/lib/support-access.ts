@@ -4,6 +4,7 @@ import { withDemoSandbox } from "./demo-sandbox";
 import { requireIdentitySession, sessionToken } from "./identity-auth";
 import { intakeSession } from "./intake-session";
 import { clientKey } from "./client-key";
+import { accountHeader } from "./browser-api";
 import { getSupportRequest, SupportError } from "./support-repository";
 import { seedDemoRequests } from "@/services/demo-seed";
 
@@ -47,11 +48,20 @@ export async function asReviewer<T>(
     () => work("public-demo-reviewer"));
 }
 
+/** The browser drops the session cookie after 8 hours, and signing out in another tab removes it too.
+ * A page that still shows an ID must hear about it: its request is a real one, not a sample. */
+function requireSessionShownOnPage(request: Request) {
+  if (request.headers.get(accountHeader) && !sessionToken(request))
+    throw new SupportError("AUTHENTICATION_REQUIRED", "Phiên hết hạn hoặc ID không còn hiệu lực. Đăng nhập lại.", 401);
+}
+
 /** New previews and submissions. Guest entry and visitors without a session only
  * ever write sample data; so does an ordinary employee replaying a test run. */
 export async function asIntake<T>(request: Request, body: unknown, work: () => Promise<T>): Promise<T> {
   const value = (body && typeof body === "object" ? body : {}) as { requesterMode?: unknown; verifyRunId?: unknown };
-  const viewer: Viewer = value.requesterMode === "guest" ? { tier: "anonymous" } : await sessionViewer(request, intakeSession);
+  const guest = value.requesterMode === "guest";
+  if (!guest) requireSessionShownOnPage(request);
+  const viewer: Viewer = guest ? { tier: "anonymous" } : await sessionViewer(request, intakeSession);
   if (viewer.tier === "reviewer" || (viewer.tier === "employee" && !value.verifyRunId))
     return withDataScope(liveScope(request, viewer.tier), work);
   return withDemoSandbox(request, {}, work);
