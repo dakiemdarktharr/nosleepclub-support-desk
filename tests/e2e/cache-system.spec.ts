@@ -63,6 +63,8 @@ test("test cache system runs 42 real cases and restores grouped statistics", asy
   await page.reload();
   await expect(page.getByText("42 of 42 cases", { exact: true })).toBeVisible();
   await expect(page.getByText("See 7 requests and results", { exact: true })).toHaveCount(4);
+  await page.context().addCookies([{ name: "vng-lang", value: "vi", url: page.url() }]);
+  await page.reload();
   await page.getByLabel("Bộ kiểm thử").selectOption("de-a-v3");
   await expect(page.getByRole("region", { name: "Thống kê kết quả cache", exact: true })).toHaveCount(0);
   await page.goto(saved);
