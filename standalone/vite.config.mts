@@ -24,7 +24,7 @@ const oneFile: Plugin = {
     let html = String(page.source).replace(/<script type="module".*?<\/script>|<link rel="(?:stylesheet|modulepreload)".*?>/gs, "");
     for (const file of Object.values(bundle)) {
       if (file === page) continue;
-      if (file.type === "chunk") html = html.replace("</body>", () => `<script type="module">${file.code.replaceAll("</script", "<\\/script").replaceAll("__VITE_PRELOAD__", "void 0")}</script></body>`);
+      if (file.type === "chunk") html = html.replace("</body>", () => `<script type="module">${file.code.replaceAll("</script", "<\\/script").replace(/__VITE_PRELOAD__\w*/g, "void 0")}</script></body>`);
       else if (file.fileName.endsWith(".css")) html = html.replace("</head>", () => `<style>${String(file.source)}</style></head>`);
       else throw new Error(`${file.fileName} was not put inside the page.`);
       delete bundle[file.fileName];
@@ -44,6 +44,7 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: /^@\/components\/site-access$|^\.\/site-access$/, replacement: shim("site-access.tsx") },
+      { find: "@/lib/page-title", replacement: shim("page-title.ts") },
       { find: "@", replacement: path.join(root, "../src") },
       { find: "next/link", replacement: shim("navigation.tsx") },
       { find: "next/navigation", replacement: shim("navigation.tsx") },
