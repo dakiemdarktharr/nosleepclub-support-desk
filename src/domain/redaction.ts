@@ -9,15 +9,19 @@ const isSign = String.raw`(?:[:=]|\bis\b|\bl[àa](?=\s))`;
 const labelledSecret = new RegExp(
   String.raw`\b((?:aws[ _-]?(?:secret[ _-]?access[ _-]?key|access[ _-]?key[ _-]?id|session[ _-]?token)|secret[ _-]?access[ _-]?key|access[ _-]?key[ _-]?id|private[ _-]?key|${secretLabels})\s*["']?\s*${isSign}\s*)(?!${stateNotes})(?:"[^"]*"|'[^']*'|[^\s,;]+)`, "gi");
 const adjacentSecret = new RegExp(
-  String.raw`\b((?:${secretLabels})\s+)(?!${stateWords}|${afterLabel})([A-Za-z0-9_./+@-]{6,})\b`, "gi");
+  String.raw`\b((?:${secretLabels})\s+)(?!${stateWords}|${afterLabel})(?:(?=[^\s,;]*\d)(?=[^\s,;]*\p{L})[^\s,;]{6,}|[A-Za-z0-9_./+@-]{6,}\b)`, "giu");
+// A date or an error code is readable only when the word before it announces one: "changed on: 2026-10-01".
+// "mk wifi: 01-01-1990" and "password for VPN is Admin-2024" are values.
+const announcedNote = String.raw`(?<=(?:\bon|since|until|date|expir\w+|ngày|ngay|hạn|\bhan)\s*${isSign}\s*)\d{1,4}[-/]\d{1,2}[-/]\d{1,4}${wordEnd}|(?<=(?:error|code|lỗi|\bloi|mã)\s*${isSign}\s*)0x[0-9a-f]+${wordEnd}`;
 // "mật khẩu của tôi là …", "password for VPN is …": words may stand between the label and its value.
 const qualifiedSecret = new RegExp(
   String.raw`((?<![\p{L}\p{N}_])(?:${secretLabels}|passcode|passphrase|pass|mk)(?:[ \t]+[\p{L}\p{N}_.'-]{1,24}){0,5}?\s*${isSign}\s*["']?)` +
-  // Dates, links, error codes and IDs such as LT-2231 stay readable; other values need a digit or symbol.
-  String.raw`(?!(?:https?://|\[REDACTED|0x[0-9a-f]+|[A-Z]{2,6}-\d+|\d{1,4}[-/]\d{1,2}[-/]\d{1,4})${wordEnd}|https?://|//|\[REDACTED)(?=[^\s,;]*[0-9!@#$%^&*])[!-+\--:<-~]{4,}`, "giu");
+  // Links stay readable; other values need a digit or symbol, so ordinary words after ":" are kept.
+  String.raw`(?!${announcedNote}|https?://|(?<=https?:)//|\[REDACTED)(?=[^\s,;]*[0-9!@#$%^&*])[^\s,;]{4,}`, "giu");
+// One Vietnamese word has at most seven letters, so a longer or plain-ASCII run after "của tôi là" is a value.
 const ownSecret = new RegExp(
   String.raw`((?<![\p{L}\p{N}_])(?:${secretLabels}|mk)(?:\s+(?:của (?:tôi|mình|em|tớ)|cua (?:toi|minh|em|to)|mới|moi|cũ|hiện tại|hien tai))+\s*${isSign}\s*["']?)` +
-  String.raw`(?!${stateNotes})[!-+\--:<-~]{4,}(?=["'\s,;]|$)`, "giu");
+  String.raw`(?!${stateNotes}|(?:không|khong)\s+\p{L})(?:[!-+\--:<-~]{4,}(?=[\s,;]|$)|[^\s,;]{8,})`, "giu");
 
 // Redact before extraction, persistence, audit and response. Never retain the original secret.
 export function redact(text: string): { text: string; markers: string[] } {
