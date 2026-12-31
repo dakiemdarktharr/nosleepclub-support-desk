@@ -6,6 +6,7 @@ import { faqIntents, faqTopic } from "@/domain/faq-intent";
 import { supportDatabase } from "./support-repository";
 import { recordAnswerCache } from "./support-telemetry";
 import { z } from "zod";
+import { indexOnce } from "./index-once";
 import { INTAKE_REVISION } from "@/domain/text";
 const answerSchema = z.object({
   summary: z.string(), diagnosis: z.string().optional(), potentialFixes: z.array(z.string()).optional(),
@@ -56,8 +57,10 @@ export async function sharedFaqAnswer(input: SupportInput, canonical: CanonicalR
     const key = hash([prefix, input.rawText]);
     const row: Entry = { _id: key, topic: prefix, query: input.rawText, templateHash, answer: parsed.data, createdAt: now, expiresAt: new Date(+now + FAQ_TTL_MS) };
     if (collection) {
-      await collection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
-      await collection.createIndex({ topic: 1, expiresAt: 1 });
+      await indexOnce("v3_support_shared_faq", () => Promise.all([
+        collection.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+        collection.createIndex({ topic: 1, expiresAt: 1 }),
+      ]));
       await collection.updateOne({ _id: key }, { $set: row }, { upsert: true });
     } else {
       if (entries.size >= 100) entries.delete(entries.keys().next().value!);
