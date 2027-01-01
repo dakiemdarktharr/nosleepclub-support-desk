@@ -132,7 +132,8 @@ export function privateCompanyTopic(request: Pick<CanonicalRequest, "intentLabel
   return [request, ...request.subrequests].map(part => companyTopic(part.intentLabel)).find(topic => topic?.private);
 }
 export function classifyCompanySupport(text: string) {
-  const normalized = normalize(text);
+  // Preserve the distinction between "có cháy" and "có chạy" before folding accents.
+  const normalized = normalize(text.normalize("NFC").replace(/(?<!\p{L})c[oó]\s+cháy(?!\p{L})/giu, "bốc cháy"));
   const matches = companyServiceGroups.flatMap(group => companyServices[group].topics
     .filter(value => [...normalized.matchAll(new RegExp(value.pattern.source, "g"))].some(match => {
       const prefix = (normalized.slice(0, match.index).split(/[.;,!?\n]/).at(-1) ?? "")

@@ -1,4 +1,4 @@
-import { Group, Mesh, type Material, type BufferGeometry } from "three";
+import { Group, Mesh, Vector3, type Material, type BufferGeometry } from "three";
 import { expect, it, vi } from "vitest";
 import { ExchangeScene } from "@/components/exchange/scene";
 
@@ -29,4 +29,12 @@ it("releases every replaced board and plug resource once on resize", () => {
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("stops requesting plug frames after placement in reduced motion", () => {
+  const scene: ExchangeScene = Object.assign(Object.create(ExchangeScene.prototype), {
+    still: true, board: { radius: 1, jacks: [] }, navi: { arm: new Group(), head: new Group() },
+    plug: new Group(), handPosition: () => new Vector3(), plugStart: 0,
+  });
+  expect(scene["movePlug"](10000)).toBe(false);
 });

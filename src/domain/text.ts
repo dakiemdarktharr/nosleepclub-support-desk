@@ -20,7 +20,7 @@ import { extractNetworkFacts, isSingleNetworkPort, isSingleNetworkProtocol, netw
 
 // Extraction fixes do not change rule definitions, but previously parsed
 // previews must be re-evaluated before confirmation under the new boundary.
-export const INTAKE_REVISION = "support-intake-v7-format-requests";
+export const INTAKE_REVISION = "support-intake-v8-workplace-emergencies";
 
 // One vocabulary for extracting a labelled fact and keeping it with its request.
 const factLabels: Record<string, string> = {
@@ -912,8 +912,9 @@ function classifyFallback(text: string): [ServiceGroup, string, RequestKind] {
 
 // Specific symptom/subject pairs compete by specificity before broad catalog hints.
 // Mentions of an unaffected system are not requests to change that system.
-function classify(text: string): [ServiceGroup, string, RequestKind] {
-  const company = classifyCompanySupport(text);
+function classify(rawText: string): [ServiceGroup, string, RequestKind] {
+  const text = normalize(rawText);
+  const company = classifyCompanySupport(rawText);
   if (company && (company.urgent || !databaseProvisioningRequest(text) && !computeProvisioningRequest(text)))
     return [company.serviceGroup, company.intentLabel, company.requestKind];
   const topic = faqTopic(text);
@@ -1007,7 +1008,7 @@ function classify(text: string): [ServiceGroup, string, RequestKind] {
 
 export function extractText(rawText: string): Extraction {
   const text = normalize(rawText);
-  const [serviceGroup, intentLabel, requestKind] = classify(text);
+  const [serviceGroup, intentLabel, requestKind] = classify(rawText);
   const riskSignals = detectedRisks(rawText);
   const entities: Record<string, string> = {};
   const network = serviceGroup === "NETWORK_VPN"
@@ -1395,7 +1396,7 @@ export function extractIntake(
   )
     risks.add("DATA_EXPORT");
   const conjunctionParts = input.rawText.split(/\s+(?:và|va|and)\s+/i);
-  const distinctIntents = new Set(conjunctionParts.map(part => classify(normalize(part))[1]).filter(intent => intent !== "UNKNOWN_SUPPORT_REQUEST"));
+  const distinctIntents = new Set(conjunctionParts.map(part => classify(part)[1]).filter(intent => intent !== "UNKNOWN_SUPPORT_REQUEST"));
   const splitCompanyAsk = conjunctionParts.some(part => classifyCompanySupport(part) &&
     /^(?:(?:toi|minh|em|i|we)\s+)?(?:can|need|xin|nho|please|yeu cau|de nghi|hay|vui long|muon)\b/.test(normalize(part))) && distinctIntents.size > 1;
   const parts = (splitCompanyAsk ? conjunctionParts.join("; ") : input.rawText)

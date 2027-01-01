@@ -1,6 +1,7 @@
 "use client";
 import { useT } from "@/lib/i18n";
 import type { CanonicalRequest, Decision } from "@/domain/contracts";
+import { isUrgentDecision } from "@/domain/company-policy";
 import { labelForField } from "@/domain/catalog";
 import { intentName } from "@/domain/presentation";
 import { Badge, Card } from "./ui";
@@ -88,7 +89,7 @@ export function SupportResult({
         </ul>
       )}
       <p>
-        {t(decision.action === "ESCALATE" && audience === "employee"
+        {t(decision.action === "ESCALATE" && audience === "employee" && !isUrgentDecision(decision)
           ? "Nhân viên hỗ trợ sẽ xem xét yêu cầu và lịch sử của bạn. Bạn có thể theo dõi tại liên kết yêu cầu."
           : decision.nextStep)}
       </p>

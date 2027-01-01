@@ -343,10 +343,13 @@ export async function previewSupport(value: unknown, options: ModelOptions = {})
             : "INVALID_EVIDENCE",
       process.env.AI_MODEL,
     );
+  const citations = analysis.assistance?.answer?.knowledgeIds ?? [];
+  const sourceExpiries = knowledgeSeed.filter(article => citations.includes(article._id))
+    .map(article => Date.parse(article.expiresAt));
   const preview: SupportPreview = {
     id: randomUUID(),
     fingerprint: fingerprintOf(safe.input),
-    expiresAt: new Date(Date.now() + 10 * 60_000),
+    expiresAt: new Date(Math.min(Date.now() + 10 * 60_000, ...sourceExpiries)),
     ...analysis,
     sentiment,
   };

@@ -15,7 +15,7 @@ const aliases: Array<[RegExp, string]> = [
     /\b(?:ma xac minh|email xac minh|verification code|verify code)\b/g,
     "verification",
   ],
-  [/\b(?:khong nhan|missing|not received|khong thay)\b/g, "missing"],
+  [/\b(?:khong nhan|missing|not received|never got|did not receive|didn't get|khong thay)\b/g, "missing"],
   [/\b(?:thiet bi|device)\b/g, "device"],
   [/\b(?:he dieu hanh|operating system|os)\b/g, "platform"],
   [/\b(?:nha phat hanh|publisher)\b/g, "publisher"],

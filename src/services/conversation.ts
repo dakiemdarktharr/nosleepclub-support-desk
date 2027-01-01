@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { assessSupportNeed, interactionHandoffDecision, repeatedAffect } from "@/domain/support-need";
 import { reportsUnresolvedHelp } from "@/domain/interaction-feedback";
-import { guidanceRules } from "@/domain/policy-source";
 import {
   getSupportRequest,
   SupportError,
@@ -9,7 +8,7 @@ import {
 } from "@/lib/support-repository";
 import { auditEvent, completeAnalysis, prepareInput } from "./support";
 import { employeeIdentityOnly } from "@/domain/employee-identity";
-import { explicitFeedbackChoice, isFeedbackComment, isContinuationOnly, requiresFeedbackAnalysis } from "@/domain/feedback";
+import { newGuidanceTopic, explicitFeedbackChoice, isFeedbackComment, isContinuationOnly, requiresFeedbackAnalysis } from "@/domain/feedback";
 import { redact } from "@/domain/redaction";
 import { extractIntake } from "@/domain/text";
 import { analyzeSupportSentiment } from "@/lib/feedback-model";
@@ -38,15 +37,12 @@ export async function continueConversation(id: string, value: unknown) {
   const reply = prepareInput({ rawText: input.question, idempotencyKey: id });
   const baseline = extractIntake(reply.input, reply.markers);
   const risky = requiresFeedbackAnalysis(baseline);
-  const newTopic = baseline.intentLabel !== current.canonical?.intentLabel &&
-    !baseline.intentLabel.startsWith("CHAT_") &&
-    baseline.intentLabel !== "GENERAL_HOW_TO" &&
-    guidanceRules.some(rule => rule.labels.some(label => label === baseline.intentLabel));
+  const newTopic = newGuidanceTopic(baseline, current.canonical?.intentLabel);
   if (!risky && repeatedAffect(current, safeReply)) return current;
   const assessment = risky ? undefined : await analyzeSupportSentiment(safeReply, "post-answer");
   const sentiment = assessment?.sentiment ?? "neutral";
   const choice = risky ? null : explicitFeedbackChoice(safeReply);
-  if (choice)
+  if (choice && !(choice === "RESOLVED" && newTopic))
     return feedbackSupport(id, {
       version: input.version,
       choice,

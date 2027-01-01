@@ -4,6 +4,7 @@ import Link from "next/link";
 import { IncidentUpdates } from "./incident-panel";
 import { useEffect, useRef, useState } from "react";
 import type { SupportRequest } from "@/domain/contracts";
+import { isUrgentDecision } from "@/domain/company-policy";
 import { allFields } from "@/domain/catalog";
 import { displayId, statusLabels } from "@/domain/presentation";
 import { browserApi, BrowserApiError } from "@/lib/browser-api";
@@ -131,7 +132,8 @@ export function RequestDetail({ id }: { id: string }) {
     !["RECEIVED", "PROCESSING", "COMPLETED", "STOPPED", "REJECTED"].includes(
       request.status,
     );
-  const latest = request?.assistance.at(-1);
+  // A follow-up can replace a guide with a decision that has no new assistance.
+  const latest = request?.status === "AUTO_APPROVED" ? request.assistance.at(-1) : undefined;
   // A newer guide may have fewer steps than the one the choice was made on.
   const chosenStep = latest && step < latest.stepByStepInstructions.length ? step : 0;
   const canGuide = request?.status === "AUTO_APPROVED" && !!latest;
@@ -183,14 +185,14 @@ export function RequestDetail({ id }: { id: string }) {
       {!request && !error && <ContentSkeleton label={t("Đang tải yêu cầu…")} />}
       {request && (
         <>
-          <p className="lead">
+          {!(active && request.decision && isUrgentDecision(request.decision)) && <p className="lead">
             {t(currentNote ||
               (request.status === "ESCALATED"
                 ? "Nhân viên hỗ trợ sẽ xem xét yêu cầu. Dùng liên kết này để theo dõi cập nhật."
                 : request.status === "NEEDS_INFORMATION"
                   ? "Điền các thông tin bạn biết bên dưới để chúng tôi hỗ trợ đúng hơn."
                   : "Làm theo hướng dẫn rồi cho chúng tôi biết kết quả."))}
-          </p>
+          </p>}
           <IncidentUpdates incident={request.incident} />
           <div className="thread">
             <h2 className="sr-only">{t("Vấn đề bạn đã gửi")}</h2>
@@ -202,8 +204,7 @@ export function RequestDetail({ id }: { id: string }) {
             {active &&
               request.decision &&
               request.canonical &&
-              !latest?.answer &&
-              !(latest && request.decision.action === "AUTO_APPROVE") && (
+              !latest && (
                 <SupportResult
                   decision={request.decision}
                   canonical={request.canonical}
@@ -386,7 +387,7 @@ export function RequestDetail({ id }: { id: string }) {
             )}
             <AssistanceHistory
               items={
-                active ? request.assistance.slice(0, -1) : request.assistance
+                latest ? request.assistance.slice(0, -1) : request.assistance
               }
             />
             <RequestProgress events={request.events} />

@@ -22,7 +22,7 @@ export const catalog: Record<ServiceGroup, Service> = {
       "DEVICE_SHUTDOWN_GUIDANCE DEVICE_RESTART_GUIDANCE DEVICE_RESET_GUIDANCE DEVICE_FACTORY_RESET DEVICE_WONT_BOOT DEVICE_FREEZE DEVICE_SLOW DEVICE_CRASH DEVICE_UPDATE_DRIVER DEVICE_BATTERY DEVICE_DISPLAY DEVICE_AUDIO DEVICE_CAMERA DEVICE_PRINTER DEVICE_LOST_STOLEN DEVICE_REPLACEMENT DEVICE_WIPE",
     ),
     fields: words(
-      "deviceType ownership symptom resetType requestedAction deviceId location urgency dataLossRisk backup",
+      "deviceType ownership symptom affectedScope startTime resetType requestedAction deviceId location urgency dataLossRisk backup",
     ),
   },
   ACCOUNT_ACCESS: {
@@ -42,7 +42,7 @@ export const catalog: Record<ServiceGroup, Service> = {
       "DATABASE_CONNECTION DATABASE_READ_ACCESS DATABASE_WRITE_ACCESS DATABASE_QUERY_HELP DATABASE_QUERY_ERROR DATABASE_PERFORMANCE DATABASE_PROVISION DATABASE_SCHEMA_CHANGE DATABASE_DATA_CORRECTION DATABASE_EXPORT DATABASE_IMPORT DATABASE_BACKUP DATABASE_RESTORE DATABASE_MIGRATION DATABASE_PRODUCTION_INCIDENT",
     ),
     fields: words(
-      "databaseType system symptom resourceScope environment cpu ram disk operation permission dataSensitivity dataVolume destination duration rollbackPlan approvalReference reason",
+      "databaseType system symptom affectedScope startTime resourceScope environment cpu ram disk operation permission dataSensitivity dataVolume destination duration rollbackPlan approvalReference reason",
     ),
   },
   NETWORK_VPN: {
@@ -122,7 +122,7 @@ export const catalog: Record<ServiceGroup, Service> = {
       "PHISHING_REPORT MALWARE_SUSPECTED SUSPICIOUS_LOGIN LOST_DEVICE_SECURITY SECRET_EXPOSURE CREDENTIAL_LEAK VULNERABILITY_REPORT POLICY_EXCEPTION MFA_DISABLE_REQUEST EDR_DISABLE_REQUEST SECURITY_INCIDENT DATA_BREACH AUDIT_EVIDENCE COMPLIANCE_QUESTION",
     ),
     fields: words(
-      "asset assetOrService environment incidentType issue evidence detectedAt impact requestedAction urgency containmentRequested containsSecret containsCustomerData reporterContact approvalReference incidentId",
+      "asset assetOrService symptom affectedScope startTime environment incidentType issue evidence detectedAt impact requestedAction urgency containmentRequested containsSecret containsCustomerData reporterContact approvalReference incidentId",
     ),
   },
   GIT_PERMISSION: {
@@ -141,7 +141,7 @@ export const catalog: Record<ServiceGroup, Service> = {
       "UNKNOWN_SUPPORT_REQUEST GENERAL_HOW_TO CROSS_FUNCTION_REQUEST UNCLASSIFIED_ACCESS UNCLASSIFIED_INCIDENT UNCLASSIFIED_CHANGE REQUEST_CLASSIFICATION_HELP",
     ),
     fields: words(
-      "summary targetServiceOrDevice environmentIfKnown desiredOutcome reason urgency",
+      "summary targetServiceOrDevice symptom affectedScope startTime environmentIfKnown desiredOutcome reason urgency",
     ),
   },
 };

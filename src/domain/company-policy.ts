@@ -2,6 +2,10 @@ import type { CanonicalRequest, Decision } from "./contracts";
 import { companyTopic, isCompanyService } from "./company-support";
 import { normalize } from "./text-normalization";
 
+export function isUrgentDecision(decision: Decision) {
+  return decision.ruleIds.some(id => id === "COMPANY-WORKPLACE_SAFETY-URGENT");
+}
+
 export function companyMissingFacts(request: CanonicalRequest): string[] | null {
   if (!isCompanyService(request.serviceGroup)) return null;
   const found = companyTopic(request.intentLabel);

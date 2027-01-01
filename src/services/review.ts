@@ -5,6 +5,7 @@ import { createConversationAnswer } from "@/lib/conversation-model";
 import {
   isContinuationOnly,
   explicitFeedbackChoice,
+  newGuidanceTopic,
   requiresFeedbackAnalysis,
 } from "@/domain/feedback";
 import type { Decision, SentimentAssessment, SupportRequest } from "@/domain/contracts";
@@ -269,7 +270,8 @@ export async function feedbackSupport(
   if (input.replyText) {
     const safe = prepareInput({ rawText: input.replyText, idempotencyKey: id });
     const baseline = extractIntake(safe.input, safe.markers);
-    if (requiresFeedbackAnalysis(baseline))
+    if (requiresFeedbackAnalysis(baseline) ||
+        (input.choice === "RESOLVED" && newGuidanceTopic(baseline, snapshot.canonical?.intentLabel)))
       throw new SupportError("FEEDBACK_REQUIRES_CONVERSATION", "Nội dung mới cần được kiểm tra policy trong luồng hội thoại.", 422);
   }
   const safeReply = input.replyText ? redact(input.replyText) : null;

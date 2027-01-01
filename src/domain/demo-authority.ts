@@ -22,6 +22,9 @@ export const grantInputSchema = z.object({
   hours: z.number().finite().positive().max(24), reason: z.string().trim().min(8).max(500),
 }).strict();
 export const demoGrantSchema = grantInputSchema.extend({
+  // Legacy records were masked after length validation. Only the stored text
+  // may differ in length. Scope, owner and authorization checks are unchanged.
+  reason: z.string().min(1),
   employeeId: z.string(), status: z.enum(["PENDING", "APPROVED", "REJECTED", "REVOKED"]),
   version: z.number().int().nonnegative(), createdAt: z.string().datetime(),
   decidedBy: z.string().optional(), decidedAt: z.string().datetime().optional(),

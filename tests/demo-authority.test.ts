@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { demoLimits, demoPoolSchema, capacityCheckSchema, grantInputSchema, checkDemoCapacity, hasDemoGrant, type DemoPool, type DemoGrant } from "@/domain/demo-authority";
-import { requestDemoGrant, decideDemoGrant, updateDemoUsage, checkDemoAuthority } from "@/services/demo-authority";
+import { mongoDemoAuthority, requestDemoGrant, decideDemoGrant, updateDemoUsage, checkDemoAuthority } from "@/services/demo-authority";
 import type { EmployeeAccount } from "@/domain/identity";
 // Test-only transactional double. No claim of MongoDB concurrency/persistence evidence.
 const fake = vi.hoisted(() => ({ rows: {} as Record<string, Record<string, unknown>[]>, unavailable: false, failAudit: false }));
@@ -125,4 +125,19 @@ it("even approved demo entitlement and remaining quota cannot pass absent budget
   const result = await checkDemoAuthority({ scope, requested: { ...zero, cpu: 2 }, hours: 1 }, { id: "demouser" } as EmployeeAccount);
   expect(result).toMatchObject({ entitlement: "demo-allowed", quota: { status: "owner_required" }, budget: "unconfigured", executed: false, assurance: "demo" });
   expect(fake.rows.identity_demo_pool[0].reserved).toEqual(zero);
+});
+
+it.each(["Hỗ trợ".normalize("NFD"), "Thử nghiệm mô phỏng ".padEnd(490, "x") + " a@a.test"])(
+  "validates grant reasons after masking before inserting", async reason => {
+    await expect(requestDemoGrant({ ...request(), reason }, "demouser")).rejects.toMatchObject({ name: "ZodError" });
+    expect(fake.rows.identity_demo_grants ?? []).toHaveLength(0);
+  });
+it("reads existing masked reasons outside input limits for the owner and requester", async () => {
+  const grant = await requestDemoGrant(request(), "demouser");
+  fake.rows.identity_demo_grants[0].reason = "Hỗ trợ";
+  for (const id of ["demoit", "demouser"]) {
+    const result = await mongoDemoAuthority.read({ id } as EmployeeAccount);
+    expect(result.grants[0]).toMatchObject({ id: grant.id, reason: "Hỗ trợ" });
+  }
+  expect((await decideDemoGrant({ id: grant.id, version: 0, action: "reject", reason: "Dữ liệu mẫu" }, "demoit")).status).toBe("REJECTED");
 });

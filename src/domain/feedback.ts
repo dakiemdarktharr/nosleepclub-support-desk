@@ -1,8 +1,16 @@
 import { asserted, normalize } from "./text";
+import { guidanceRules } from "./policy-source";
 import type { CanonicalRequest } from "./contracts";
 import { observedFeedbackText } from "./interaction-feedback";
 
 export type FeedbackSentiment = "positive" | "neutral" | "negative";
+
+export function newGuidanceTopic(reply: CanonicalRequest, previousIntent?: string) {
+  return reply.intentLabel !== previousIntent &&
+    !reply.intentLabel.startsWith("CHAT_") &&
+    reply.intentLabel !== "GENERAL_HOW_TO" &&
+    guidanceRules.some(rule => rule.labels.some(label => label === reply.intentLabel));
+}
 
 /** Explicit user intent, independent of a model's emotional-tone prediction. */
 export function explicitFeedbackChoice(text: string): "RESOLVED" | "ADMIN" | null {
@@ -26,7 +34,7 @@ export function explicitFeedbackChoice(text: string): "RESOLVED" | "ADMIN" | nul
     const success = pattern.exec(normalized);
     if (!success || !asserted(normalized, pattern)) continue;
     const after = normalized.slice(success.index + success[0].length);
-    if (/\b(?:nhung|tuy nhien|bao loi|bi loi|gap loi|lai loi|but|however|fails?|failed|failing|broken|errors?)\b/.test(after)) return null;
+    if (/\b(?:nhung|tuy nhien|bao loi|bi loi|gap loi|lai loi|lai mat ket noi|mat ket noi lai|but|however|not (?:for|on|with) (?:me|my)|fails?|failed|failing|broken|errors?)\b/.test(after)) return null;
     return "RESOLVED";
   }
   return null;

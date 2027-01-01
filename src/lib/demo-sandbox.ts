@@ -13,6 +13,7 @@ import { liveSupportDatabase, SupportError } from "./support-repository";
 const collectionName = "v3_demo_sandboxes";
 // Worst case is about 150 MB in total, so sample data cannot fill a small database.
 const maxBytes = 1_000_000;
+const utf8 = new TextEncoder();
 const maxSandboxes = 150;
 const maxSandboxesPerClient = 20;
 
@@ -176,11 +177,12 @@ async function save(id: string, client: string, changed: Change[], isSubmission:
         return winner;
       }
     }
-    const sizeBefore = row ? row.data.length : 0;
+    const sizeBefore = row && +row.expiresAt > Date.now() ? utf8.encode(row.data).byteLength : 0;
     merge(latest, changed);
     const linked = created ? joinExistingIncident(latest, created, changed) : undefined;
     const data = serialize(latest);
-    if (data.length > maxBytes && data.length > sizeBefore)
+    const size = utf8.encode(data).byteLength;
+    if (size > maxBytes && size > sizeBefore)
       throw new SupportError("SAMPLE_FULL", "Vùng dữ liệu mẫu đã đầy. Thử lại sau 24 giờ.", 429);
     const next: SandboxDocument = {
       _id: id,
@@ -252,7 +254,23 @@ export async function withDemoSandbox<T>(
       throw error;
     }
     const changed = changes(base, store);
-    if (!changed.length) return result;
+    if (!changed.length) {
+      // Refresh activity without rewriting a concurrent writer's snapshot or
+      // bringing back a sandbox that expired while the request was running.
+      const now = new Date();
+      if (row && row.expiresAt > now) {
+        const expiresAt = new Date(+now + demoMaxAgeSeconds * 1000);
+        const sandboxes = await collection();
+        if (sandboxes) {
+          await sandboxes.updateOne({ _id: id, expiresAt: { $gt: now } },
+            { $max: { updatedAt: now, expiresAt } });
+        } else if (memory().get(id) === row) {
+          row.updatedAt = now;
+          row.expiresAt = expiresAt;
+        }
+      }
+      return result;
+    }
     const receipt = await save(id, client, changed, !!options.submissionReceipt);
     return receipt && options.submissionReceipt ? options.submissionReceipt(receipt) : result;
   });

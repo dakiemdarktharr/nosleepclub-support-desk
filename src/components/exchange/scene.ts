@@ -246,11 +246,11 @@ export class ExchangeScene {
   }
 
   private movePlug(now: number) {
-    const board = this.board!, r = board.radius, time = this.still ? 1 : (now - this.plugStart) / plugMs;
+    const board = this.board!, r = board.radius, time = this.still ? 1.5 : (now - this.plugStart) / plugMs;
     // Navi reaches down to plug in, then waves the free arm back up.
     const swing = this.line && !this.drag ? 0.16 + 0.95 * Math.sin(Math.PI * between(time * 0.8, 0, 1)) : 0;
     this.navi.arm.rotation.z += (swing - this.navi.arm.rotation.z) * (this.still ? 1 : 0.24);
-    this.navi.head.position.y += ((this.line ? 9 : 0) - this.navi.head.position.y) * 0.2;
+    this.navi.head.position.y += ((this.line ? 9 : 0) - this.navi.head.position.y) * (this.still ? 1 : 0.2);
     if (this.line && !board.jacks[lines.indexOf(this.line)]) this.line = null;
     const goal = this.line ? this.jack(this.line) : this.handPosition();
     const tilt = new Quaternion(), rest = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 1.3);

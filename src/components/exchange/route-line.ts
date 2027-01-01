@@ -12,6 +12,6 @@ export function lineForText(rawText: string): Line | null {
   if (rawText.trim().length < 6) return null;
   const input: SupportInput = { mode: "freeform", serviceGroup: "OTHER", rawText, fields: {}, confirmed: false, idempotencyKey: "" };
   const canonical = extractIntake(input);
-  if (canonical.intentLabel === "UNKNOWN") return null;
+  if (canonical.intentLabel === "UNKNOWN_SUPPORT_REQUEST") return null;
   return lineForDecision(canonical, evaluatePolicy(canonical));
 }

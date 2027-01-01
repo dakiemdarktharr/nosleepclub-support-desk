@@ -24,7 +24,7 @@ import {
 } from "./policy-source";
 import { normalize, normalizeFact, teamFor } from "./text";
 import { jiraRoleProfile } from "./access-defaults";
-import { companyDecision, companyMissingFacts } from "./company-policy";
+import { companyDecision, companyMissingFacts, isUrgentDecision } from "./company-policy";
 import { withDecisionDivision, divisionForGroup } from "./support-divisions";
 
 // Verified approval is supplied by a server-only verifier, never by input fields or model output.
@@ -859,7 +859,7 @@ function evaluateSinglePolicy(
   };
 
   const company = companyDecision(request, base);
-  if (company?.ruleIds.some(id => id.endsWith("-URGENT")) &&
+  if (company && isUrgentDecision(company) &&
       !matched.some(rule => rule.bucket === "SECURITY_RISK" || rule.id.startsWith("FAIL"))) return company;
   if (matched.length) {
     const bucket = matched.reduce(
@@ -1480,8 +1480,11 @@ export function evaluatePolicy(
       )
       .sort((left, right) => bucketPriority[right.bucket] - bucketPriority[left.bucket])[0];
     const divisions = new Set([request.serviceGroup, ...request.subrequests.map(part => part.serviceGroup)].map(divisionForGroup));
-    if (highestPriorityDecision && (highestPriorityDecision.bucket === "SECURITY_RISK" || divisions.size === 1))
-      return synchronizeQuestions(highestPriorityDecision);
+    if (highestPriorityDecision?.bucket === "SECURITY_RISK") return synchronizeQuestions(highestPriorityDecision);
+    // A second topic must not turn an urgent handoff into a request for more details.
+    const urgent = [parent, ...childDecisions].find(isUrgentDecision);
+    if (urgent) return synchronizeQuestions(urgent);
+    if (highestPriorityDecision && divisions.size === 1) return synchronizeQuestions(highestPriorityDecision);
     return synchronizeQuestions({
       ...parent,
       action: "NEEDS_INFORMATION",

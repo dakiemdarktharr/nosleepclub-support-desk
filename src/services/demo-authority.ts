@@ -55,6 +55,9 @@ export async function requestDemoGrant(value: unknown, employeeId: string) {
         throw new SupportError("IDEMPOTENCY_CONFLICT", "Mã gửi đã dùng cho đơn khác.", 409);
       return old;
     }
+    // Redaction normalizes Unicode and replaces personal details with longer placeholders.
+    // Check the stored value after resolving any retry of an existing request.
+    grantInputSchema.shape.reason.parse(input.reason);
     const row: DemoGrant = { ...input, employeeId, status: "PENDING", version: 0, createdAt: new Date().toISOString(), assurance: "demo" };
     await rows.insertOne(row, { session });
     await identityAudit(db, session, employeeId, "DEMO_GRANT_REQUESTED", row.id, JSON.stringify({ scope: row.scope, hours: row.hours, reason: row.reason }));
