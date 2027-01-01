@@ -8,7 +8,7 @@ import {
   validIntent,
 } from "./catalog";
 import { requestKinds, serviceGroups } from "./contracts";
-import { isEmployeeIdentityField, normalizeEmployeeId } from "./employee-identity";
+import { isEmployeeIdentityField, isSupportFact, normalizeEmployeeId } from "./employee-identity";
 
 /** The longest description one request can hold, including what the sender adds later. */
 export const maxRequestText = 6000;
@@ -56,9 +56,7 @@ export const supportInputSchema = z
       });
     if (
       !input.rawText &&
-      !Object.entries(input.fields).some(
-        ([field, value]) => !isEmployeeIdentityField(field) && Boolean(value),
-      )
+      !Object.entries(input.fields).some(isSupportFact)
     )
       ctx.addIssue({
         code: "custom",

@@ -3,7 +3,7 @@ import { observedHandoffText } from "./interaction-feedback";
 export { normalize } from "./text-normalization";
 import { faqTopic, faqIntents } from "./faq-intent";
 import { guidanceCacheContext } from "./guidance-cache-context";
-import { classifyCompanySupport, isCompanyService } from "./company-support";
+import { classifyCompanySupport, companyTopic, isCompanyService } from "./company-support";
 import { allFields, catalog, validIntent } from "./catalog";
 import type {
   CanonicalRequest,
@@ -21,7 +21,7 @@ import { extractNetworkFacts, isSingleNetworkPort, isSingleNetworkProtocol, netw
 
 // Extraction fixes do not change rule definitions, but previously parsed
 // previews must be re-evaluated before confirmation under the new boundary.
-export const INTAKE_REVISION = "support-intake-v11-decision-context";
+export const INTAKE_REVISION = "support-intake-v12-clarification-symptoms";
 
 // One vocabulary for extracting a labelled fact and keeping it with its request.
 const factLabels: Record<string, string> = {
@@ -1012,7 +1012,7 @@ function classify(rawText: string): [ServiceGroup, string, RequestKind] {
       group: "DEVICE_BOOT",
       label: "DEVICE_PRINTER",
       pattern:
-        /(?:printer|may in).{0,30}(?:loi|error|not print|(?:won|doesn).t print|khong in|ket giay)/,
+        /(?:printer|may in)(?:.{0,30}(?:loi|error|not print|(?:won|doesn).t print|khong in|ket giay)|.{0,60}\b(?:van|still|remains) offline\b)/,
     },
     {
       score: 2,
@@ -1207,6 +1207,32 @@ export function safeInput(input: SupportInput): {
     input: { ...input, rawText: raw.text, fields },
     markers: [...markers],
   };
+}
+
+const calendarWords = new Set([
+  "tu den ngay thang nam luc gio sang chieu hom nay qua mai tuan truoc sau thu hai ba bon bay chu nhat",
+  "from to until today yesterday tomorrow next last this week am pm",
+  "monday tuesday wednesday thursday friday saturday sunday",
+  "jan feb mar apr may jun jul aug sep oct nov dec",
+  "january february march april june july august september october november december",
+].join(" ").split(" "));
+
+// A sender may repeat a requested fact in the optional clarification box.
+// Match the whole answer. Keep extra actions separate and scan all original evidence.
+function isCompanyFact(previous: string, fragment: string, fields: Record<string, string>) {
+  if (!fields.location && !fields.timeWindow) return false;
+  const topic = companyTopic(classify(previous)[1]);
+  if (!topic || detectedRisks(fragment).length) return false;
+  const clean = (value: string) => normalize(value).replace(/[.!]+$/, "").trim();
+  const answer = clean(fragment);
+  if (topic.required.includes("timeWindow") && fields.timeWindow)
+    return answer === clean(fields.timeWindow) &&
+      answer.split(/[\s/:,.]+/).every(word => /^\d{1,4}$/.test(word) || calendarWords.has(word));
+  if (!topic.required.includes("location") || !fields.location) return false;
+  const location = clean(fields.location);
+  const parts = answer.split(/\s*,\s*|(?<!meeting) (?=(?:khu|tang|lau|floor|building|phong|meeting room|room) )/);
+  const place = /^(?:(?:khu|toa(?: nha)?|phong(?: hop)?|tang|lau|building|zone|block|floor|(?:meeting )?room|office|area) )?(?:[a-z]\d*|\d+[a-z]?|hq)$/;
+  return (answer === location || parts.includes(location)) && parts.every(part => place.test(part));
 }
 
 export function extractIntake(
@@ -1512,10 +1538,13 @@ export function extractIntake(
       const databaseAuthorization = previous && isDatabaseAuthorizationContext(previous, fragment);
       const uncertaintyContext = isUncertaintyContext(fragment);
       const repeatedSymptom = previous && isRepeatedSafeSymptom(previous, fragment);
+      const printerStillOffline = previous && /\b(?:may in|printer)\b/.test(normalize(previous)) &&
+        /^(?:(?:it(?:['’]s| is)|is) )?(?:still|van) offline[.!?]*$/.test(normalize(fragment));
       const existingVpnLogin = previous && isExistingVpnLoginContext(previous, fragment);
       if (
         requests.length &&
         (factLabel || privateContactFact ||
+          (previous && isCompanyFact(previous, fragment, fields)) ||
           guidanceFollowup ||
           approvalContext ||
           approvalReferenceContext ||
@@ -1527,6 +1556,7 @@ export function extractIntake(
           databaseAuthorization ||
           isDurationOnlyContext(fragment) ||
           repeatedSymptom ||
+          printerStillOffline ||
           existingVpnLogin ||
           uncertaintyContext)
       )

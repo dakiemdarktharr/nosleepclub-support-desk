@@ -112,11 +112,11 @@ const diagnosis: Partial<Record<GuidanceTopic, string>> = {
 };
 
 function printerGuidance(context: string) {
-  // Evidence may mention a ruled-out or cleared jam while describing another fault.
-  const activeSymptoms = context.replace(
-    /\b(?:khong|chua|da het|het|no|not|without)\s+(?:(?:bi|bao|co|con|a|any|longer)\s+)*(?:ket giay|paper jams?|jammed)\b|\b(?:paper jams?|jam)\s+(?:is\s+)?(?:cleared|resolved)\b/g,
-    "",
-  );
+  // Remove only denied or cleared symptoms. A later report may still be active.
+  const activeSymptoms = context
+    .replace(/n['’]t\b/g, " not")
+    .replace(/\b(?:khong|chua|da het|het|no|not|without)\s+(?:(?:bi|bao|co|con|a|any|longer)\s+)*(?:ket giay|paper jams?|jammed)\b|\b(?:paper jams?|jam)\s+(?:is\s+)?(?:cleared|resolved)\b/g, " ")
+    .replace(/\b(?:khong|chua|not|no longer|never)\s+(?:(?:bi|bao|co|con|he|phai|la|loi|longer|reporting|showing|saying)\s+)*(?:het giay|out of paper|no paper|paper empty)\b/g, " ");
   const jam = /\b(?:ket giay|paper jams?|jammed)\b/.test(activeSymptoms);
   const outOfPaper = /\b(?:het giay|out of paper|no paper|paper empty)\b/.test(activeSymptoms);
   const offline = /\boffline\b|ngoai tuyen/.test(context);

@@ -18,6 +18,7 @@ import {
   employeeIdentityOnly,
   employeeIdentityError,
   isEmployeeIdentityField,
+  isSupportFact,
 } from "@/domain/employee-identity";
 import { EmployeeIdentityFields } from "@/components/employee-identity-fields";
 import { displayFieldValue, intentName } from "@/domain/presentation";
@@ -160,9 +161,7 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
     }
     if (
       !input.rawText.trim() &&
-      !Object.entries(input.fields).some(
-        ([field, value]) => !isEmployeeIdentityField(field) && value.trim(),
-      )
+      !Object.entries(input.fields).some(isSupportFact)
     ) {
       setError("Nhập mô tả yêu cầu hoặc chọn một nhu cầu cụ thể trong danh mục.");
       return;

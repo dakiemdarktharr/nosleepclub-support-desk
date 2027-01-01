@@ -1,7 +1,7 @@
 "use client";
 import { usePick, useT } from "@/lib/i18n";
 import Link from "next/link";
-import { createContext, useContext, useEffect, useState, type ComponentType } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentType } from "react";
 import { ContentSkeleton } from "./loading-feedback";
 import { identityApi } from "./identity-ui";
 import { BrowserApiError } from "@/lib/browser-api";
@@ -17,25 +17,35 @@ export function useReviewFilterKey() {
 // together so stale rows, drafts and pending responses stay in the old tree.
 export function withStaffScope<Props extends object>(Page: ComponentType<Props>) {
   return function ScopedPage(props: Props) {
-    const [scope, setScope] = useState<StaffScope>();
+    const pick = usePick();
+    const [scope, setScope] = useState<StaffScope | "unverified">();
+    const sequence = useRef(0);
+    const check = useCallback(async () => {
+      const attempt = ++sequence.current;
+      try {
+        const session = await identityApi<{ canReviewIds: boolean }>("session");
+        if (attempt !== sequence.current) return;
+        if (typeof session?.canReviewIds !== "boolean") throw new Error("Invalid session response");
+        setScope(session.canReviewIds ? "stored" : "sample");
+      } catch (cause) {
+        if (attempt !== sequence.current) return;
+        // A transport failure neither establishes a sample session nor changes a known scope.
+        const ended = cause instanceof BrowserApiError && cause.code === "AUTHENTICATION_REQUIRED";
+        setScope(known => ended ? "sample" : known ?? "unverified");
+      }
+    }, []);
     useEffect(() => {
-      let sequence = 0;
-      const check = async () => {
-        const attempt = ++sequence;
-        try {
-          const session = await identityApi<{ canReviewIds: boolean }>("session");
-          if (attempt === sequence) setScope(session.canReviewIds ? "stored" : "sample");
-        } catch (cause) {
-          if (attempt !== sequence) return;
-          // A lost connection alone cannot change a known scope.
-          const ended = cause instanceof BrowserApiError && cause.code === "AUTHENTICATION_REQUIRED";
-          setScope(known => known && !ended ? known : "sample");
-        }
-      };
+      const attempts = sequence;
       void check();
       window.addEventListener("focus", check);
-      return () => { sequence++; window.removeEventListener("focus", check); };
-    }, []);
+      return () => { attempts.current++; window.removeEventListener("focus", check); };
+    }, [check]);
+    if (scope === "unverified") return <div role="alert">
+      {pick("Could not verify which records to show.", "Chưa xác minh được phạm vi dữ liệu.")}{" "}
+      <button type="button" className="button secondary" onClick={() => { setScope(undefined); void check(); }}>
+        {pick("Retry", "Thử tải lại")}
+      </button>
+    </div>;
     // Keep the reviewer tour active while navigating from the queue to a record.
     if (!scope) return <div data-guide-loading=""><ContentSkeleton /></div>;
     return <ScopeContext.Provider value={scope} key={scope}><Page {...props} /></ScopeContext.Provider>;

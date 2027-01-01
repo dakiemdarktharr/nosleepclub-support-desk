@@ -142,8 +142,11 @@ export function privateCompanyTopic(request: Pick<CanonicalRequest, "intentLabel
   return [request, ...request.subrequests].map(part => companyTopic(part.intentLabel)).find(topic => topic?.private);
 }
 export function classifyCompanySupport(text: string) {
-  // Preserve the distinction between "cháy" and "chạy" before folding accents.
+  // Resolve unambiguous non-smoke words before tone folding. Bare "co khoi"
+  // still reports smoke, as does explicit "khói" in any context.
   const normalized = normalize(text.normalize("NFC")
+    .replace(/(?<!\p{L})(?:khởi|khối|khỏi)(?!\p{L})/giu, "nonsmoke")
+    .replace(/(?<!\p{L})(c[oó][\s_-]+)khoi(?=[\s_-]+(?:dong|động|luong|lượng)(?!\p{L}))/giu, "$1nonsmoke")
     .replace(/(?<!\p{L})cháy(?!\p{L})/giu, "blaze")
     .replace(/n['’]t\b/gi, " not"));
   const matches = companyServiceGroups.flatMap(group => companyServices[group].topics

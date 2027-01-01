@@ -25,7 +25,7 @@ import { createAssistanceWithFallback as createAssistance, modelFailure, type Mo
 import { currentAssistance } from "@/domain/current-assistance";
 import { completeAnalysis, auditEvent, prepareInput } from "./support";
 import { verifyApproval } from "./approvals";
-import { isEmployeeIdentityField } from "@/domain/employee-identity";
+import { isEmployeeIdentityField, isSupportFact } from "@/domain/employee-identity";
 import { maxRequestText } from "@/domain/input";
 
 const reviewSchema = z
@@ -432,8 +432,8 @@ export async function clarifySupport(id: string, value: unknown, options: ModelO
   const input = clarificationSchema.parse(value);
   if (
     !input.rawText &&
-    !Object.values(input.fields).some(
-      (value) => value.trim() && !/^(unknown|not_provided)$/i.test(value),
+    !Object.entries(input.fields).some(
+      entry => isSupportFact(entry) && !/^(unknown|not_provided)$/i.test(entry[1].trim()),
     )
   )
     throw new SupportError(

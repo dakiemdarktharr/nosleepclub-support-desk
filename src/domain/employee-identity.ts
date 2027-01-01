@@ -21,6 +21,11 @@ export function isEmployeeIdentityField(field: string) {
   return field === "department" || field === "employeeId";
 }
 
+// Only fields that reach support analysis can supply the content of a request.
+export function isSupportFact([field, value]: [string, string]) {
+  return !isEmployeeIdentityField(field) && field !== "incidentSite" && Boolean(value.trim());
+}
+
 export function employeeIdentityOnly(fields: Record<string, string>) {
   return Object.fromEntries(
     Object.entries(fields).filter(([field]) => isEmployeeIdentityField(field)),

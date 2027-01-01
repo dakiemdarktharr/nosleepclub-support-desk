@@ -15,7 +15,7 @@ import { createConversationAnswer } from "@/lib/conversation-model";
 import { workEvidencePlan } from "@/domain/work-evidence";
 import {
   employeeIdentityError,
-  isEmployeeIdentityField,
+  isSupportFact,
 } from "@/domain/employee-identity";
 import { retrieveKnowledge, rankKnowledge } from "@/lib/support-knowledge";
 import { knowledgeSeed } from "@/domain/knowledge";
@@ -177,11 +177,7 @@ export async function analyze(
   const analysisInput = {
     ...input,
     guestDepartment: undefined,
-    fields: Object.fromEntries(
-      Object.entries(input.fields).filter(
-        ([field, value]) => !isEmployeeIdentityField(field) && field !== "incidentSite" && value.trim(),
-      ),
-    ),
+    fields: Object.fromEntries(Object.entries(input.fields).filter(isSupportFact)),
   };
   const baseline = measureSupportSync("extraction", () => extractIntake(analysisInput, markers));
   // Feedback handles direct requests separately. At intake, route them through
