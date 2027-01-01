@@ -47,11 +47,13 @@ test("sending a review message keeps the linked outage update visible", async ({
   } });
   expect(published.ok()).toBe(true);
   await page.goto(`/review?requestId=${row.id}`);
+  await page.getByRole("button", { name: "Xem lịch sử & bằng chứng" }).click();
   const incident = page.getByRole("region", { name: "Cập nhật sự cố chung" });
   await expect(incident).toContainText("Nhân viên hỗ trợ đang kiểm tra");
   await page.getByLabel("Tin nhắn cho người gửi").fill("Chúng tôi đang tiếp nhận yêu cầu của bạn.");
   await page.getByRole("button", { name: "Gửi cho người gửi", exact: true }).click();
   await expect(page.getByText(/Đã gửi tin nhắn vào hồ sơ người gửi/)).toBeVisible();
+  await page.getByRole("tab", { name: "Thông tin & bằng chứng" }).click();
   await expect(incident).toContainText("Nhân viên hỗ trợ đang kiểm tra");
 });
 
