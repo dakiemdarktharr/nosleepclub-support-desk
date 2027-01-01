@@ -1,7 +1,7 @@
 import { asserted, normalize } from "./text";
 import { guidanceRules } from "./policy-source";
 import type { CanonicalRequest } from "./contracts";
-import { observedFeedbackText } from "./interaction-feedback";
+import { normalizedFeedback, observedFeedbackText, observedHandoffText } from "./interaction-feedback";
 
 export type FeedbackSentiment = "positive" | "neutral" | "negative";
 
@@ -14,10 +14,8 @@ export function newGuidanceTopic(reply: CanonicalRequest, previousIntent?: strin
 
 /** Explicit user intent, independent of a model's emotional-tone prediction. */
 export function explicitFeedbackChoice(text: string): "RESOLVED" | "ADMIN" | null {
-  const normalized = normalize(observedFeedbackText(text));
-  // Vietnamese "nhờ" (ask) and "nhớ" (remember) collapse to the same accentless
-  // token. A reported memory must not become a new request for a human.
-  const handoffText = normalize(text.normalize("NFC").replace(/(?<!\p{L})nhớ(?!\p{L})/giu, "remember"));
+  const normalized = normalizedFeedback(text);
+  const handoffText = observedHandoffText(text);
   if (asserted(handoffText, /(?:chuyen|noi|ket noi|nho|transfer|connect).{0,35}\b(?:nhan vien|nguoi ho tro|admin|it support|human|agent|support|staff member)\b|need a human|speak to support/))
     return "ADMIN";
   // Questions, reported/conditional statements and unresolved clauses do not
@@ -43,7 +41,7 @@ export function explicitFeedbackChoice(text: string): "RESOLVED" | "ADMIN" | nul
 /** Only whole courtesy/affect statements; never swallow a new task or question. */
 export function isFeedbackComment(text: string) {
   const observed = observedFeedbackText(text).trim();
-  if (!observed && text.trim()) return true;
+  if ((!observed || /^[.!]+$/.test(observed)) && text.trim()) return true;
   return /^(?:(?:toi|minh|i am|i'm)\s+)?(?:(?:rat |that su |very )?(?:hai long|buc minh|that vong|tuc gian|tuc qua|frustrated|angry|fed up)|cam on(?: ban| nhe)?|thanks|thank you)[.! ]*$/.test(normalize(observed));
 }
 
@@ -85,7 +83,7 @@ const continuationPatterns = [
 
 /** Legacy development-corpus heuristic; never use its label as workflow authority. */
 export function classifyPostAnswerFeedback(text: string): FeedbackSentiment {
-  const normalized = normalize(text);
+  const normalized = normalizedFeedback(text);
   if (negativePatterns.some((pattern) => asserted(normalized, pattern)))
     return "negative";
   // A still-broken clause or a next-step request wins over gratitude/resolution.

@@ -39,9 +39,8 @@ export function RequestDetail({ id }: { id: string }) {
   }, [pending]);
   async function refresh() {
     try {
-      setRequest(
-        await browserApi<SupportRequest>(`/api/support/requests/${id}`),
-      );
+      const latest = await browserApi<SupportRequest>(`/api/support/requests/${id}`);
+      setRequest(previous => previous ? mergeTrackedRequest(previous, latest) : latest);
       setError("");
     } catch {
       setError("Không thể tải yêu cầu. Thử tải lại.");
@@ -112,8 +111,7 @@ export function RequestDetail({ id }: { id: string }) {
       const updated = await browserApi<SupportRequest>(
         `/api/support/requests/${id}/${path}`, { ...body, version: request.version },
       );
-      setRequest({ ...updated, sharedReplies: request.sharedReplies,
-        ...(updated.incidentId === request.incidentId ? { incident: request.incident } : {}) });
+      setRequest(previous => mergeTrackedRequest(previous, updated));
       // Only what was sent is cleared; a half-written answer stays.
       if (path === "conversation") setFollowup("");
       if (path === "clarification") { setClarification(""); setFields({}); }

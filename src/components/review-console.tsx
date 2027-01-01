@@ -1,4 +1,5 @@
 "use client";
+import { mergeTrackedRequest } from "@/domain/tracking-state";
 import { useT } from "@/lib/i18n";
 import { ExchangeBoard } from "./exchange/exchange-board";
 import { ContentSkeleton } from "./loading-feedback";
@@ -226,7 +227,7 @@ export function ReviewConsole({ requestId, initialVerifyRunId }: { requestId?: s
           ...(action === "OVERRIDE" ? { target } : {}),
         },
       );
-      setSelected({ ...updated, sharedReplies: selected.sharedReplies });
+      setSelected(previous => mergeTrackedRequest(previous, updated));
       setReason("");
       if (!requestId) await refresh();
       return true;

@@ -7,7 +7,7 @@ import { GET as metrics } from "@/app/api/support/metrics/route";
  * cookies and address: same authentication, sandbox, rate limits and AI budget.
  * No network hop, so a forged Host header cannot redirect the cookies. */
 export function verifyDispatcher(caller: Request): typeof fetch {
-  return async (path, init) => {
+  const dispatch: typeof fetch = async (path, init) => {
     const url = new URL(String(path), new URL(caller.url).origin);
     const headers = new Headers(init?.headers);
     for (const name of ["cookie", "x-real-ip", "x-forwarded-for"]) {
@@ -22,5 +22,13 @@ export function verifyDispatcher(caller: Request): typeof fetch {
     const id = url.pathname.match(/^\/api\/support\/requests\/([^/]+)$/)?.[1];
     if (id) return detail(request, { params: Promise.resolve({ id }) });
     return new Response(null, { status: 404 });
+  };
+  // The HTML build has a single async scope stack. Nested route handlers
+  // must restore the caller's sandbox before the next readback enters it.
+  let pending = Promise.resolve();
+  return (path, init) => {
+    const result = pending.then(() => dispatch(path, init));
+    pending = result.then(() => undefined, () => undefined);
+    return result;
   };
 }

@@ -111,7 +111,7 @@ export const companyServices: Record<CompanyServiceGroup, CompanyService> = {
     topic("EVENT_TEAM", "Hoạt động đội nhóm", /\b(?:hoat dong doi nhom|team building|team event)\b/),
   ] },
   WORKPLACE_SAFETY: { label: "An toàn & an ninh nơi làm việc", team: "An toàn / An ninh cơ sở", preparation: "Ưu tiên an toàn tại chỗ, nêu vị trí nếu có thể làm an toàn. Không chờ phản hồi của ứng dụng để ứng phó nguy hiểm đang xảy ra.", topics: [
-    topic("SAFETY_EMERGENCY", "Nguy hiểm đang xảy ra", /\b(?:hoa hoan|bao chay|chay no|co khoi|boc khoi|boc chay|mui khet|ro ri gas|dien giat|fire at|smoke at|gas leak|immediate danger)\b/, [], "urgent"),
+    topic("SAFETY_EMERGENCY", "Nguy hiểm đang xảy ra", /\b(?:hoa hoan|bao chay|chay no|co khoi|boc khoi|boc chay|mui khet|ro ri gas|dien giat|fire at|on fire|smoke (?:at|(?:coming )?from)|(?:printer|device|laptop|computer|battery|charger) is smoking|gas leak|immediate danger)\b/, [], "urgent"),
     topic("SAFETY_HAZARD", "Nguy cơ mất an toàn", /\b(?:nguy co mat an toan|loi thoat hiem|safety hazard|blocked fire exit)\b/, ["location"]),
     topic("SAFETY_ACCESS", "An ninh tại cơ sở", /\b(?:nguoi la dot nhap|mat an ninh|security at office|unauthorized visitor)\b/, [], "urgent"),
     topic("SAFETY_PROPERTY", "Thất lạc tài sản cá nhân", /\b(?:that lac tai san|mat do ca nhan|lost personal property|lost and found)\b/),
@@ -132,8 +132,10 @@ export function privateCompanyTopic(request: Pick<CanonicalRequest, "intentLabel
   return [request, ...request.subrequests].map(part => companyTopic(part.intentLabel)).find(topic => topic?.private);
 }
 export function classifyCompanySupport(text: string) {
-  // Preserve the distinction between "có cháy" and "có chạy" before folding accents.
-  const normalized = normalize(text.normalize("NFC").replace(/(?<!\p{L})c[oó]\s+cháy(?!\p{L})/giu, "bốc cháy"));
+  // Preserve the distinction between "cháy" and "chạy" before folding accents.
+  const normalized = normalize(text.normalize("NFC")
+    .replace(/(?<!\p{L})(?:(?:c[oó]|đang|dang)\s+cháy|cháy\s+r(?:ồi|oi))(?!\p{L})/giu, "bốc cháy")
+    .replace(/n['’]t\b/gi, " not"));
   const matches = companyServiceGroups.flatMap(group => companyServices[group].topics
     .filter(value => [...normalized.matchAll(new RegExp(value.pattern.source, "g"))].some(match => {
       const prefix = (normalized.slice(0, match.index).split(/[.;,!?\n]/).at(-1) ?? "")

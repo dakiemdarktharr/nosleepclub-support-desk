@@ -40,6 +40,9 @@ it("a delayed incident poll cannot undo a newer handoff/reply, while same-versio
   expect(mergeTrackedRequest(current, late)).toBe(current);
   const fresh = { ...current, incident: late.incident };
   expect(mergeTrackedRequest(current, fresh)).toBe(fresh);
+  expect(mergeTrackedRequest(fresh, current)).toBe(fresh);
+  expect(mergeTrackedRequest(fresh, { ...original, version: fresh.version + 1 })?.incident).toEqual(fresh.incident);
+  expect(mergeTrackedRequest(fresh, { ...original, version: fresh.version + 1, incidentId: "other" })?.incident).toBeUndefined();
   expect(mergeTrackedRequest(current, { ...fresh, id: crypto.randomUUID() })).toBe(current);
   expect(mergeTrackedRequest(current, { ...current, incident: { ...group, expired: true } })?.incident?.expired).toBe(true);
 });

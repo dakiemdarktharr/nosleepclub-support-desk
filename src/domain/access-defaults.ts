@@ -28,7 +28,7 @@ export function proposeAccessDuration(request: CanonicalRequest): DurationPropos
   if (e.duration?.trim() || request.requestKind !== "ACCESS_REQUEST" ||
       request.environment === "production" || request.subrequests.length ||
       request.riskSignals.length || request.model.failure ||
-      /sensitive|confidential|restricted|customer|secret|pii/i.test(e.dataSensitivity ?? "")) return null;
+      (e.dataSensitivity !== "non_sensitive" && /sensitive|confidential|restricted|customer|secret|pii/i.test(e.dataSensitivity ?? ""))) return null;
   let hours: number;
   if (request.serviceGroup === "NETWORK_VPN" && request.intentLabel === "VPN_SETUP" &&
       ["development", "staging"].includes(request.environment) && e.target && e.source) {

@@ -108,7 +108,10 @@ export function auditEvent(
 export function prepareInput(value: unknown) {
   return measureSupportSync("inputValidation", () => {
     const parsed = supportInputSchema.parse(value);
-    return safeInput(parsed);
+    const safe = safeInput(parsed);
+    // Masking may expand a value or expose whitespace at its edges. Preview
+    // must fingerprint exactly the input that confirmation can submit.
+    return { ...safe, input: supportInputSchema.parse(safe.input) };
   });
 }
 function requireIntakeIdentity(input: SupportInput) {

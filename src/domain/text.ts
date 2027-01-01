@@ -1,4 +1,5 @@
 import { normalize } from "./text-normalization";
+import { observedHandoffText } from "./interaction-feedback";
 export { normalize } from "./text-normalization";
 import { faqTopic, faqIntents } from "./faq-intent";
 import { guidanceCacheContext } from "./guidance-cache-context";
@@ -20,7 +21,7 @@ import { extractNetworkFacts, isSingleNetworkPort, isSingleNetworkProtocol, netw
 
 // Extraction fixes do not change rule definitions, but previously parsed
 // previews must be re-evaluated before confirmation under the new boundary.
-export const INTAKE_REVISION = "support-intake-v8-workplace-emergencies";
+export const INTAKE_REVISION = "support-intake-v9-structured-emergencies";
 
 // One vocabulary for extracting a labelled fact and keeping it with its request.
 const factLabels: Record<string, string> = {
@@ -64,7 +65,7 @@ export function normalizeQuotedFact(field: string, quote: string, baseline: Cano
   const prior = baseline.entities[field];
   if (!prior) return quote;
   if (field === "duration") {
-    const bounded = /^(?:(?:for|trong|duration|ttl|thoi han)\s*[:=]?\s*)?(?:\d+(?:\.\d+)?|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:hours?|hrs?|h|days?|ngay|gio|tieng|phut|minutes?)$/;
+    const bounded = /^(?:(?:for|trong|duration|ttl|thoi han)\s*[:=]?\s*)?(?:\d+(?:[.,]\d+)?|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:hours?|hrs?|h|days?|ngay|gio|tieng|phut|minutes?)$/;
     const negative = /(?:^|[\s:=])[-−–]\s*\d/;
     if (!bounded.test(normalize(quote)) || negative.test(quote) || negative.test(prior)) return quote;
     const duration = statedDuration(`duration ${quote}`);
@@ -91,10 +92,15 @@ export function normalizeQuotedFact(field: string, quote: string, baseline: Cano
 // guessed timestamp; a numeric TTL does not prove an ephemeral lifecycle.
 const relativeDuration = /\b(?:dung den|thoi han den|until)\s+(?:het\s+)?(?:thu (?:hai|ba|tu|nam|sau|bay)|cuoi sprint|cuoi tuan|ngay mai|end of (?:sprint|week)|friday)\b/;
 
+function decimalText(text: string) {
+  return text.normalize("NFKC").replace(/(?<=\d),(?=\d)/g, ".");
+}
+
 function statedDuration(rawText: string) {
-  const range = rawText.normalize("NFKC").match(/\d+(?:\.\d+)?\s*(?:to|đến|den|[-–])\s*\d+(?:\.\d+)?\s*(?:hours?|hrs?|h\b|days?|ngày|ngay|giờ|gio|tiếng|tieng|phút|phut|minutes?)(?![A-Za-z])/i);
+  const numericText = decimalText(rawText);
+  const range = numericText.match(/\d+(?:\.\d+)?\s*(?:to|đến|den|[-–])\s*\d+(?:\.\d+)?\s*(?:hours?|hrs?|h\b|days?|ngày|ngay|giờ|gio|tiếng|tieng|phút|phut|minutes?)(?![A-Za-z])/i);
   if (range) return range[0]; // Preserve ambiguity so missingFacts asks, not choose the smaller interval.
-  const numeric = [...rawText.normalize("NFKC").matchAll(
+  const numeric = [...numericText.matchAll(
     /(?<![\w.])[-+−–]?\d+(?:\.\d+)?\s*(?:hours?|hrs?|h\b|days?|ngày|ngay|giờ|gio|tiếng|tieng|phút|phut|minutes?)(?![A-Za-z])/gi,
   )];
   const intervals = [...new Set(numeric.map(match =>
@@ -126,7 +132,7 @@ function statedDataClassification(text: string) {
 }
 
 function isDurationOnlyContext(fragment: string) {
-  return /^(?:(?:trong|for)\s+)?(?:\d+(?:\.\d+)?|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:hours?|hrs?|h|days?|ngay|gio|tieng|phut|minutes?)[.!]*$/.test(normalize(fragment));
+  return /^(?:(?:trong|for)\s+)?(?:\d+(?:[.,]\d+)?|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:hours?|hrs?|h|days?|ngay|gio|tieng|phut|minutes?)[.!]*$/.test(normalize(fragment));
 }
 // Negation is local to the matched phrase; it cannot cancel a later risky subrequest.
 export function asserted(text: string, pattern: RegExp) {
@@ -542,7 +548,7 @@ export function detectedRisks(raw: string): RiskSignal[] {
     : normalized;
   const risks = new Set<RiskSignal>();
   if (
-    asserted(text,
+    asserted(observedHandoffText(raw),
       /chuyen.{0,20}admin|pass.{0,15}admin|human (?:(?:support|helpdesk) )?(?:agent|reviewer)|khong hieu.{0,30}(?:ho tro|giup)/,
     )
   )
@@ -1043,13 +1049,14 @@ export function extractText(rawText: string): Extraction {
   if (approvalReference) entities.approvalReference = approvalReference[0];
   if (/approved|approve|da duyet|phe duyet/.test(text))
     entities.approvalStatus = "claimed";
+  const resourceText = decimalText(text);
   for (const [key, pattern] of Object.entries({
-    cpu: /(\d+)\s*vcpu/,
-    ram: /(\d+)\s*gb\s*ram/,
-    disk: /(?:disk\s*)(\d+)\s*gb|(\d+)\s*gb\s*disk\b/,
-    quantity: /(\d+)\s*(?:x\s*)?(?:(?:shared|dedicated)\s+)?(?:gpu|a100|h100|t4)\b/,
+    cpu: /(?<![\d.])(\d+(?:\.\d+)?)\s*vcpu/,
+    ram: /(?<![\d.])(\d+(?:\.\d+)?)\s*gb\s*ram/,
+    disk: /disk\s*(\d+(?:\.\d+)?)\s*gb|(?<![\d.])(\d+(?:\.\d+)?)\s*gb\s*disk\b/,
+    quantity: /(?<![\d.])(\d+(?:\.\d+)?)\s*(?:x\s*)?(?:(?:shared|dedicated)\s+)?(?:gpu|a100|h100|t4)\b/,
   })) {
-    const match = text.match(pattern);
+    const match = resourceText.match(pattern);
     if (match) entities[key] = match[1] || match[2];
   }
   // Preserve stated resource paths and purposes; do not invent a provider,
@@ -1077,7 +1084,7 @@ export function extractText(rawText: string): Extraction {
   // Explicit labelled facts are extracted without an LLM; preserve original resource spelling.
   for (const [key, label] of Object.entries(factLabels)) {
     if (serviceGroup === "NETWORK_VPN" && ["source", "target"].includes(key)) continue;
-    const match = rawText.match(
+    const match = (key === "duration" ? decimalText(rawText) : rawText).match(
       new RegExp(`(?:^|[;\\n,]|\\s)(?:${label})\\s*[:=]\\s*([^;\\n,]+)`, "i"),
     );
     if (match) {
@@ -1395,6 +1402,18 @@ export function extractIntake(
       environment === "production")
   )
     risks.add("DATA_EXPORT");
+  // Keep every risk found above. A catalog hint must not hide an emergency
+  // described in the form, even when the main description is blank.
+  const emergency = ["symptom", "issue", "summary", "impact", "evidence", "desiredOutcome", "reason", "location", "requestedAction"]
+    .map(key => fields[key] && classifyCompanySupport(fields[key]))
+    .find(topic => topic && topic.urgent);
+  if (emergency) {
+    serviceGroup = emergency.serviceGroup;
+    intentLabel = emergency.intentLabel;
+    requestKind = emergency.requestKind;
+    requestedAction = "request";
+    risks.add("INCIDENT");
+  }
   const conjunctionParts = input.rawText.split(/\s+(?:và|va|and)\s+/i);
   const distinctIntents = new Set(conjunctionParts.map(part => classify(part)[1]).filter(intent => intent !== "UNKNOWN_SUPPORT_REQUEST"));
   const splitCompanyAsk = conjunctionParts.some(part => classifyCompanySupport(part) &&

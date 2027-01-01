@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { assessSupportNeed, interactionHandoffDecision, repeatedAffect } from "@/domain/support-need";
-import { reportsUnresolvedHelp } from "@/domain/interaction-feedback";
+import { declinesHumanSupport, reportsUnresolvedHelp } from "@/domain/interaction-feedback";
 import {
   getSupportRequest,
   SupportError,
@@ -60,7 +60,8 @@ export async function continueConversation(id: string, value: unknown) {
     request.status = "ESCALATED";
     request.events.push(auditEvent(request, current.status, "HANDOFF", "employee-demo", handoff.adminReason));
   });
-  if (!risky && isFeedbackComment(safeReply))
+  if (!risky && (isFeedbackComment(safeReply) ||
+      !newTopic && declinesHumanSupport(safeReply) && !reportsUnresolvedHelp(safeReply)))
     return updateSupportRequest(id, input.version, (request) => {
       request.supportNeed = assessSupportNeed(request, safeReply, assessment);
       request.feedback.push({ choice: "COMMENT", sentiment, sentimentAssessment: assessment, replyText: safeReply, timestamp: new Date().toISOString() });

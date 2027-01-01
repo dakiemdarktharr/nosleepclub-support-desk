@@ -119,7 +119,27 @@ export function IdentityTracking() {
   const t = useT();
   const [id, setId] = useState(""); const [token, setToken] = useState("");
   const [data, setData] = useState<Tracking | null>(null); const [error, setError] = useState(""); const [busy, setBusy] = useState(false);
-  async function load(key: string, secret: string) { setBusy(true); setData(null); setError(""); try { setData(await identityApi<Tracking>(`applications/${encodeURIComponent(key)}`, undefined, { "x-tracking-token": secret })); } catch (cause) { setError((cause as Error).message); } finally { setBusy(false); } }
+  const sequence = useRef(0);
+  function invalidate() {
+    sequence.current++;
+    setBusy(false);
+    setData(null);
+    setError("");
+  }
+  async function load(key: string, secret: string) {
+    const current = ++sequence.current;
+    setBusy(true);
+    setData(null);
+    setError("");
+    try {
+      const result = await identityApi<Tracking>(`applications/${encodeURIComponent(key)}`, undefined, { "x-tracking-token": secret });
+      if (current === sequence.current) setData(result);
+    } catch (cause) {
+      if (current === sequence.current) setError((cause as Error).message);
+    } finally {
+      if (current === sequence.current) setBusy(false);
+    }
+  }
   useEffect(() => { const hash = new URLSearchParams(window.location.hash.slice(1)); const key = hash.get("id") ?? "", secret = hash.get("token") ?? ""; setId(key); setToken(secret); if (key && secret) void load(key, secret); }, []);
-  return <main className="identity-page"><section className="identity-card"><Link href="/login">{t("← Đăng nhập")}</Link><h1>{t("Theo dõi đơn cấp ID")}</h1><p>{t("Mở liên kết riêng trong biên nhận hoặc nhập mã và khóa theo dõi.")}</p><form className="identity-form" onSubmit={(e) => { e.preventDefault(); void load(id, token); }}><label>{t("Mã đơn")}<input required value={id} onChange={(e) => { setId(e.target.value); setData(null); }} /></label><label>{t("Khóa theo dõi")}<input required autoComplete="off" value={token} onChange={(e) => { setToken(e.target.value); setData(null); }} /></label><Button disabled={busy}>{t(busy ? "Đang tải…" : "Xem trạng thái")}</Button></form>{error && <Alert tone="error">{t(error)}</Alert>}{data && <section className="identity-result" aria-live="polite"><p className="lead">{t(identityStatus[data.status])}</p><h2>{data.fullName}</h2><p>{t(data.jobName)}</p>{data.reason && <Alert>{t(data.reason)}</Alert>}{data.employeeId ? <><h3>{t("ID chính thức của bạn")}</h3><p className="issued-id">{data.employeeId}</p><p>{t("Về Đăng nhập, nhập đúng ID này để gửi yêu cầu. Truy cập bằng ID hiện là demo; quyền quản trị danh tính chỉ có ở tài khoản được operator cấp vai trò riêng.")}</p><Link className="button primary" href="/login">{t("Đăng nhập bằng ID")}</Link></> : <p>{t("Chưa cấp ID. ")}{t(data.status === "REJECTED" ? "Xem lý do và gửi đơn mới với thông tin phù hợp." : "Quản trị viên sẽ xem xét đơn; dùng nút Xem trạng thái để cập nhật.")}</p>}<h3>{t("Phạm vi đã yêu cầu")}</h3><ScopeList scopes={data.scopes} />{data.grantedScopes && <><h3>{t("Phạm vi quản trị viên đã duyệt")}</h3><ScopeList scopes={data.grantedScopes} /></>}{data.status === "REJECTED" && <Link href="/identity/new">{t("Gửi đơn mới")}</Link>}</section>}</section></main>;
+  return <main className="identity-page"><section className="identity-card"><Link href="/login">{t("← Đăng nhập")}</Link><h1>{t("Theo dõi đơn cấp ID")}</h1><p>{t("Mở liên kết riêng trong biên nhận hoặc nhập mã và khóa theo dõi.")}</p><form className="identity-form" onSubmit={(e) => { e.preventDefault(); void load(id, token); }}><label>{t("Mã đơn")}<input required value={id} onChange={(e) => { setId(e.target.value); invalidate(); }} /></label><label>{t("Khóa theo dõi")}<input required autoComplete="off" value={token} onChange={(e) => { setToken(e.target.value); invalidate(); }} /></label><Button disabled={busy}>{t(busy ? "Đang tải…" : "Xem trạng thái")}</Button></form>{error && <Alert tone="error">{t(error)}</Alert>}{data && <section className="identity-result" aria-live="polite"><p className="lead">{t(identityStatus[data.status])}</p><h2>{data.fullName}</h2><p>{t(data.jobName)}</p>{data.reason && <Alert>{t(data.reason)}</Alert>}{data.employeeId ? <><h3>{t("ID chính thức của bạn")}</h3><p className="issued-id">{data.employeeId}</p><p>{t("Về Đăng nhập, nhập đúng ID này để gửi yêu cầu. Truy cập bằng ID hiện là demo; quyền quản trị danh tính chỉ có ở tài khoản được operator cấp vai trò riêng.")}</p><Link className="button primary" href="/login">{t("Đăng nhập bằng ID")}</Link></> : <p>{t("Chưa cấp ID. ")}{t(data.status === "REJECTED" ? "Xem lý do và gửi đơn mới với thông tin phù hợp." : "Quản trị viên sẽ xem xét đơn; dùng nút Xem trạng thái để cập nhật.")}</p>}<h3>{t("Phạm vi đã yêu cầu")}</h3><ScopeList scopes={data.scopes} />{data.grantedScopes && <><h3>{t("Phạm vi quản trị viên đã duyệt")}</h3><ScopeList scopes={data.grantedScopes} /></>}{data.status === "REJECTED" && <Link href="/identity/new">{t("Gửi đơn mới")}</Link>}</section>}</section></main>;
 }
