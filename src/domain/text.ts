@@ -20,7 +20,7 @@ import { extractNetworkFacts, isSingleNetworkPort, isSingleNetworkProtocol, netw
 
 // Extraction fixes do not change rule definitions, but previously parsed
 // previews must be re-evaluated before confirmation under the new boundary.
-export const INTAKE_REVISION = "support-intake-v6-lookalike-words";
+export const INTAKE_REVISION = "support-intake-v7-format-requests";
 
 // One vocabulary for extracting a labelled fact and keeping it with its request.
 const factLabels: Record<string, string> = {
@@ -495,8 +495,12 @@ const pushToMain = String.raw`(?:merge|push|day)\s+(?:thang|truc tiep|directly|s
 // "Cannot push directly to main" and nothing else only reports the block; with anything around it, a person looks.
 const blockedPush = String.raw`(?:cannot|can't|cant|unable to|khong the)\s+${pushToMain}`;
 const onlyBlockedPush = new RegExp(String.raw`^\s*(?:(?:i|we|toi)\s+)?${blockedPush}[\s.!?]*$`);
+const onlyDeniedPush = new RegExp(String.raw`^dung ${pushToMain}[.!?]*$`);
+// A bare printer queue operation has no scan step to disable. Other clauses still need review.
+const printerQueue = /^(?:may in|printer) (?:loi|offline|khong in|error)[,.]? remove scan queue[.!?]*$/;
 const colleague = String.raw`(?:sep|giam doc|quan ly|truong phong|dong nghiep|nhan vien khac|nguoi khac|boss|manager|colleague|coworker|ceo|someone|another (?:user|employee))\b`;
 const device = "(?:laptop|may tinh|dien thoai|phone|computer)";
+const formatDrive = String.raw`\bformat\s+(?:lai\s+)?(?:the\s+|my\s+)?(?:o cung|o dia|o [a-z]\b|disk|hard drive|drive)`;
 const nearby = {
   securityControlOff: new RegExp(String.raw`\b(?:${switchOff})\s+${fillers}${securityControl}\b|\bturn\s+${fillers}${securityControl}\s+off\b|\b(?:skip|bo qua)\s+${fillers}(?:(?:security|vulnerability|sast|code) scans?|quet bao mat)\b`),
   // Scanning paper is the only "scan" that is not a security step.
@@ -510,13 +514,14 @@ const nearby = {
   adminRights: /\b(?:cap|cho|can|xin|muon|them|mo|need|want|grant|give)\b.{0,25}\b(?:quyen quan tri|local admin|admin rights)\b/,
   // "email của quản lý gửi (cho tôi)" is mail the reader received, not the manager's mailbox.
   othersAccount: new RegExp(String.raw`\b(?:reset|doi|dat lai|cap lai|change)\s+(?:mat khau|password)\s+(?:cua|cho|of|for)\s+(?:my\s+)?${colleague}|\b(?:cho|giup|muon|can|let|want|need|show)\b.{0,20}\b(?:xem|doc|vao|truy cap|read|open|access)\s+(?:(?:hop thu|mailbox|tai khoan|account|may)\s+(?:cua|of)\s+(?:my\s+)?${colleague}|email\s+(?:cua|of)\s+(?:my\s+)?${colleague}(?! (?:(?:vua|da|moi) )?gui (?:cho )?toi(?=\s*(?:$|[,.;!?]|(?:hom|sang nay|chieu nay|tuan truoc|luc)\b))))`),
-  diskFormat: /(?<!\b(?:vua|moi|da|(?:vua|moi|da|sau khi) duoc|sau khi|just|after) )\bformat\s+(?:lai\s+)?(?:the\s+|my\s+)?(?:o cung|o dia|o [a-z]\b|disk|hard drive|drive)/,
+  // “Sau khi” can also introduce a requested step, as in “sau khi format ổ D giúp tôi”.
+  diskFormat: new RegExp(String.raw`(?<!\b(?:vua|moi|da|(?:vua|moi|da|sau khi) duoc|sau khi|just|after) )${formatDrive}|${formatDrive}\s+(?:giup|ho|dum|cho toi|for me)\b`),
   accountTakenOver: /(?<!\b(?:(?<!khong )tranh(?: khoi)?|de phong) )\bbi hack\b|\bhacked\b|chiem quyen|tai khoan.{0,15}\bbi chiem\b(?! (?:(?:het|nhieu|day) )?(?:dung luong|bo nho|cho)\b)|nguoi la (?:da |dang |vua )?(?:dang nhap|truy cap)|\bransom(?:ware)?\b|\bma hoa\b(?! don\b).{0,30}\b(?:(?:doi|bat|yeu cau|phai) (?:(?:toi|minh) )?(?:(?:tra|nop|chuyen|gui) )?tien|tien chuoc|bitcoin)\b|doi tien chuoc|\b(?:file|tep|du lieu)(?: (?!khong\b|chua\b)\w+){0,2} bi ma hoa\b(?! (?:font|sai|ky tu)\b)/,
-  deviceLost: new RegExp(String.raw`\b${device}(?: (?:cua (?:toi|minh|em)|cong ty|toi|minh)){0,2} bi (?:danh (?:cap|trom)|trom|lay (?:cap|trom)|mat(?=\s*(?:$|[,.;!?]|(?:o(?! (?:[a-z]|dia|cung)\b)|tai|tren (?:xe|tau|duong|may bay|taxi)|luc|hom|khi di|roi|trom|cap(?! (?:nguon|mang|dien)\b)|va)\b)))|\b(?:danh|lam|bi|vua|moi) mat ${device}\b|\b${device} (?:is|was|got|has been) (?:lost|stolen)\b|\b(?:lost|stole) my (?:work |company )?${device}\b`),
+  deviceLost: new RegExp(String.raw`\b${device}(?: (?:cua (?:toi|minh|em)|cong ty|toi|minh)){0,2} (?:(?:da|vua|moi) )?bi (?:danh (?:cap|trom)|trom|lay (?:cap|trom)|mat(?=\s*(?:$|[,.;!?]|(?:o(?! (?:[a-z]|dia|cung)\b)|tai|tren (?:xe|tau|duong|may bay|taxi)|luc|hom|khi di|roi|trom|cap(?! (?:nguon|mang|dien)\b)|va)\b)))|\b(?:danh|lam|bi|vua|moi|toi|em) mat ${device}\b|\b${device} (?:is|was|got|has been) (?:lost|stolen)\b|\b(?:lost|stole) my (?:work |company )?${device}\b`),
 };
 
 /** Removing accents makes some words look like others; these are told apart while the accents are still there. */
-const lookalikes: [RegExp, string][] = ([["gõ", "nhập"], ["miền", "vùng"], ["ở", "tại"], ["tới", "đến"], ["tối", "đêm"], ["mình", "tôi"], ["ô", "ngăn"], ["cắp", "trộm"]] as const)
+const lookalikes: [RegExp, string][] = ([["dùng", "use"], ["gõ", "nhập"], ["miền", "vùng"], ["ở", "tại"], ["tới", "đến"], ["tối", "đêm"], ["mình", "tôi"], ["ô", "ngăn"], ["cắp", "trộm"]] as const)
   .map(([word, plain]) => [new RegExp(String.raw`(?<!\p{L})${word}(?!\p{L})`, "giu"), plain]);
 const withoutLookalikes = (raw: string) => normalize(lookalikes.reduce((text, [word, plain]) => text.replace(word, plain), raw.normalize("NFC")));
 
@@ -531,6 +536,7 @@ const nearbyRisks: [RiskSignal, RegExp[]][] = [
 
 export function detectedRisks(raw: string): RiskSignal[] {
   const normalized = resetChoiceContext(normalize(raw));
+  const words = withoutLookalikes(raw);
   const text = documentationOnlyDatabaseReference(normalized)
     ? normalized.replace(/\b(?:production|prod)\s+(?:database|db)\b/g, "documentation reference")
     : normalized;
@@ -594,7 +600,7 @@ export function detectedRisks(raw: string): RiskSignal[] {
     risks.add("PUBLIC_EXPOSURE");
   if (
     asserted(
-      text,
+      words,
       /(?:(?:disable|turn off|stop|remove|deactivate|tat|dung|bo|vo hieu hoa)\s+(?:(?:the|agent|security|control|kiem soat|bao mat|co che)\s+){0,4}(?:mfa\b|2fa\b|edr\b|firewall\b|tuong lua|audit(?: logging)?\b|logging\b|security control|approval prompt|password\b)|(?:turn|switch)\s+(?:the |agent |security )?(?:mfa|2fa|edr|firewall|tuong lua|audit(?: logging)?|logging|security control)\s+off)/,
     )
   )
@@ -665,10 +671,13 @@ export function detectedRisks(raw: string): RiskSignal[] {
     )
   )
     risks.add("CONTROL_CHANGE");
-  const words = withoutLookalikes(raw);
-  for (const [signal, patterns] of nearbyRisks)
-    if (patterns.some((pattern) => asserted(words, pattern)) && !(signal === "BYPASS" && onlyBlockedPush.test(words)))
-      risks.add(signal);
+  for (const [signal, patterns] of nearbyRisks) {
+    // Check the accent before normalization so "dùng push" stays a request.
+    if (signal === "BYPASS" && (onlyBlockedPush.test(words) ||
+        (/^\s*đừng\s+/iu.test(raw.normalize("NFC")) && onlyDeniedPush.test(words)))) continue;
+    if (signal === "SECURITY_CONTROL" && printerQueue.test(words)) continue;
+    if (patterns.some((pattern) => asserted(words, pattern))) risks.add(signal);
+  }
   return [...risks];
 }
 

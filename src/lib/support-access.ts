@@ -57,14 +57,16 @@ function requireSessionShownOnPage(request: Request) {
 
 /** New previews and submissions. Guest entry and visitors without a session only
  * ever write sample data; so does an ordinary employee replaying a test run. */
-export async function asIntake<T>(request: Request, body: unknown, work: () => Promise<T>): Promise<T> {
+export async function asIntake<T>(
+  request: Request, body: unknown, work: () => Promise<T>, duplicateReceipt?: (winner: SupportRequest) => T,
+): Promise<T> {
   const value = (body && typeof body === "object" ? body : {}) as { requesterMode?: unknown; verifyRunId?: unknown };
   const guest = value.requesterMode === "guest";
   if (!guest) requireSessionShownOnPage(request);
   const viewer: Viewer = guest ? { tier: "anonymous" } : await sessionViewer(request, intakeSession);
   if (viewer.tier === "reviewer" || (viewer.tier === "employee" && !value.verifyRunId))
     return withDataScope(liveScope(request, viewer.tier), work);
-  return withDemoSandbox(request, {}, work);
+  return withDemoSandbox(request, { duplicateReceipt }, work);
 }
 
 function owns(row: SupportRequest, employeeId: string) {

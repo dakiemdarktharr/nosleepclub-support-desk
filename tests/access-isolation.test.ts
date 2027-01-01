@@ -205,6 +205,25 @@ describe("visitors without a reviewer sign-in cannot reach stored data", () => {
 });
 
 describe("sample sandboxes", () => {
+  it("returns the stored receipt for both parallel guest submissions", async () => {
+    const jar = visitor(), path = "/api/support/requests";
+    const body = { ...ticket("x"), requesterMode: "guest", fields: {} };
+    const send = async () => data<Row>(await submit(http(jar, path, body)));
+    const replies = await Promise.all([send(), send()]);
+    const stored = await data<Row>(await detail(http(jar, path), at(body.idempotencyKey)));
+    expect(replies).toEqual([stored, stored]);
+  });
+
+  it("rejects parallel guest submissions with different content under one key", async () => {
+    const jar = visitor(), path = "/api/support/requests";
+    const body = { ...ticket("x"), requesterMode: "guest", fields: {} };
+    const replies = await Promise.all([submit(http(jar, path, body)),
+      submit(http(jar, path, { ...body, rawText: "Laptop chạy chậm" }))]);
+    expect(replies.map((reply) => reply.status).sort()).toEqual([201, 409]);
+    const stored = await data<Row>(await detail(http(jar, path), at(body.idempotencyKey)));
+    expect(await data<Row>(replies.find((reply) => reply.status === 201)!)).toEqual(stored);
+  });
+
   it("are private per visitor, and a full ticket id works as a link", async () => {
     const first = visitor(), second = visitor();
     const mine = await data<Row>(await submit(http(first, "/api/support/requests",

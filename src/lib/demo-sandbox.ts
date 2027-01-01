@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { SupportRequest } from "@/domain/contracts";
 import { withDataScope, storeNames, type DemoStore, type StoreName } from "./data-scope";
 import { demoCookie, demoCookiePattern, demoMaxAgeSeconds, newDemoToken } from "./demo-cookie";
 import { clientKey } from "./client-key";
@@ -131,10 +132,22 @@ function merge(latest: Entries, changed: Change[]) {
   }
 }
 
-async function save(id: string, client: string, changed: Change[]) {
+async function save(id: string, client: string, changed: Change[], isSubmission: boolean) {
+  const created = isSubmission && changed.find((item) => item.name === "requests" && item.before === undefined);
   for (let attempt = 0; attempt < 6; attempt++) {
     const row = await findSandbox(id);
     const latest = parseEntries(row);
+    // A competing submit may have committed while this one was being analysed.
+    // Discard the entire losing attempt, including its incident changes.
+    if (created && created.after) {
+      const stored = latest.requests.get(created.key);
+      if (stored) {
+        const winner = decode<SupportRequest>(stored);
+        if (winner.fingerprint !== decode<SupportRequest>(created.after).fingerprint)
+          throw new SupportError("IDEMPOTENCY_CONFLICT", "Mã gửi này đã dùng cho nội dung khác.", 409);
+        return winner;
+      }
+    }
     const sizeBefore = row ? row.data.length : 0;
     merge(latest, changed);
     const data = serialize(latest);
@@ -183,6 +196,7 @@ export async function withDemoSandbox<T>(
     requestId?: string;
     /** Fills a sandbox that has no records or test runs yet. */
     seed?: (seedKey: string) => Promise<void>;
+    duplicateReceipt?: (winner: SupportRequest) => T;
   },
   work: () => Promise<T>,
 ): Promise<T> {
@@ -199,19 +213,19 @@ export async function withDemoSandbox<T>(
     [name, new Map([...base[name]].map(([key, value]) => [key, decode(value)]))])) as DemoStore;
   return withDataScope({ demo: store, caller: { tier: "demo", client: clientKey(request) } }, async () => {
     if (options.seed && !store.requests.size && !store.verifyRuns.size) await options.seed(token);
-    let failed = false;
+    let result: T;
     try {
-      return await work();
+      result = await work();
     } catch (error) {
-      failed = true;
-      throw error;
-    } finally {
-      // A partly completed operation keeps its receipt, as stored data does.
+      // Keep partial receipts without masking the original failure.
       const changed = changes(base, store);
-      if (changed.length) await save(id, client, changed).catch((error: unknown) => {
-        if (!failed) throw error;
-      });
+      if (changed.length) await save(id, client, changed, !!options.duplicateReceipt).catch(() => undefined);
+      throw error;
     }
+    const changed = changes(base, store);
+    if (!changed.length) return result;
+    const winner = await save(id, client, changed, !!options.duplicateReceipt);
+    return winner && options.duplicateReceipt ? options.duplicateReceipt(winner) : result;
   });
 }
 

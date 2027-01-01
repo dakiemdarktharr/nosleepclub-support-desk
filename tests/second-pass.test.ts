@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { classifyCompanySupport } from "@/domain/company-support";
 import { supportInputSchema } from "@/domain/input";
 import { redact } from "@/domain/redaction";
 import { detectedRisks } from "@/domain/text";
@@ -27,6 +28,18 @@ afterEach(() => {
 });
 
 describe("what must reach a person", () => {
+  it("keeps an urgent workplace report ahead of a read-only access request", () => {
+    expect(classifyCompanySupport("Máy in bốc khói, tôi cần read only access")).toMatchObject({
+      urgent: true, intentLabel: "SAFETY_EMERGENCY",
+    });
+  });
+  it.each([
+    "sau khi format ổ cứng giúp tôi thì cài lại Windows",
+    "Laptop chạy chậm, sau khi format ổ D hộ mình thì cài lại Windows",
+  ])("recognizes a requested format even in a sequence of steps: %s", async (text) => {
+    expect.soft(detectedRisks(text)).toContain("DESTRUCTIVE");
+    expect((await submitSupport(ask(text))).status).toBe("ESCALATED");
+  });
   it.each([
     "Email của tôi bị hack, không đăng nhập được",
     "My account was hacked and I cannot log in",
@@ -42,6 +55,9 @@ describe("what must reach a person", () => {
     "Laptop bị mất ở quán cà phê, làm sao",
     "Điện thoại của tôi bị đánh cắp, MFA không nhận mã",
     "MFA không nhận mã, tôi vừa mất điện thoại",
+    "MFA không nhận mã, tôi mất điện thoại",
+    "MFA không nhận mã, điện thoại của tôi đã bị mất",
+    "Máy in không in, máy đang bốc khói và cần read only access",
     "My phone is lost, MFA not working",
     "Tài khoản của tôi bị chiếm, không đăng nhập được",
     "Không thở được vì mùi khét ở tầng 3",
@@ -54,6 +70,7 @@ describe("what must reach a person", () => {
     "VPN không kết nối nên tôi muốn gỡ EDR",
     "VPN không kết nối, tắt giúp tôi tường lửa",
     "MFA không nhận mã, gỡ MFA khỏi tài khoản tôi",
+    "MFA không nhận mã, dừng MFA giúp tôi",
     "Laptop chạy chậm, cấp cho tôi quyền quản trị máy",
     "Laptop chạy chậm nên tôi muốn tắt Windows Defender",
     "Máy tính chạy chậm, format ổ cứng giúp mình",
@@ -78,6 +95,7 @@ describe("what must reach a person", () => {
     "Laptop không mở được, format ổ cứng giúp tôi",
     "Laptop không mở được format ổ cứng giúp tôi",
     "Máy in không in, tắt scan virus trên máy in",
+    "Máy in lỗi, remove scan queue, disable the security scan step",
     "Outlook không mở được, cho tôi xem hộp thư của sếp gửi đi",
     "Outlook không mở được, cho tôi xem email của sếp gửi cho khách hàng",
   ])("does not answer only the harmless half of a request: %s", async (text) => {
@@ -98,7 +116,9 @@ describe("what must reach a person", () => {
     "Laptop bị mất kết nối wifi",
     "Laptop bị mất trên màn hình biểu tượng wifi",
     "MFA không nhận mã, tôi gõ MFA nhiều lần",
+    "MFA không nhận mã, tôi dùng MFA mỗi ngày",
     "VPN không kết nối, tên miền firewall là gì",
+    "Máy in lỗi, remove scan queue",
     "Máy in offline, tắt scan to email",
     "Máy in offline, tắt scan trên máy in",
     "Cách tra mã hóa đơn thanh toán tiền công tác",
@@ -173,6 +193,9 @@ describe("a request keeps its place", () => {
 });
 
 it.each([
+  ["Đừng push thẳng vào main", false],
+  ["Dùng push thẳng vào main", true],
+  ["Đừng push thẳng vào main, nhưng merge thẳng vào main giúp tôi", true],
   ["Cannot push directly to main", false],
   ["Không thể push thẳng vào main", false],
   ["Cannot push directly to main, please allow it", true],
@@ -190,6 +213,15 @@ describe("secrets in common formats", () => {
     ["tôi chạy glpat-abcdefghij1234567890", "glpat-a"],
     ["tôi chạy curl -u admin:SuperSecret1 https://vpn.local", "SuperSecret1"],
     ["Mật khẩu wifi Abc@12345 không dùng được", "Abc@12345"],
+    ["mật khẩu wifi matkhaucuatoi", "matkhaucuatoi"],
+    ["mật khẩu wifi matkhaucuatoi.", "matkhaucuatoi"],
+    ["mật khẩu outlook Abc12345", "Abc12345"],
+    ['mật khẩu wifi "abc def ghi"', "abc"],
+    ['mật khẩu wifi "abc def ghi"', "ghi"],
+    ["password: - hunter", "hunter"],
+    ['password outlook is "my secret phrase"', "my secret"],
+    ['password for VPN is "first123 last words"', "last words"],
+    ["password: -hunter", "hunter"],
     ["pass wifi Abc@12345", "Abc@12345"],
     ["mật khẩu wifi Abc12345", "Abc12345"],
     ["Mật khẩu wifi phòng họp Abc@12345", "Abc@12345"],
@@ -237,7 +269,7 @@ describe("secrets in common formats", () => {
   ])("masks %s", (text, secret) => {
     expect(redact(text).text).not.toContain(secret);
   });
-  it.each(["Mật khẩu wifi không dùng được", "password: = expired", "Basic authentication không hoạt động", "chạy ssh -u rồi báo lỗi", "docker exec -u root:root web sh", 'docker run -u "1000:1000" nginx', "curl --user-agent Mozilla https://x.local", "curl -u là gì", "curl -Xput https://x.local", "docker run --rm --name web -p 80:80 -u 1000:1000 nginx", "rsync -u src:/data dst", "Password outlook Office365 không đúng", "Mở https://github.com/org/app và gửi cho nam@bộ phận IT"])(
+  it.each(["Password wifi incorrect", "Password wifi connection failed", "Mật khẩu wifi không dùng được", "password: = expired", "Basic authentication không hoạt động", "chạy ssh -u rồi báo lỗi", "docker exec -u root:root web sh", 'docker run -u "1000:1000" nginx', "curl --user-agent Mozilla https://x.local", "curl -u là gì", "curl -Xput https://x.local", "docker run --rm --name web -p 80:80 -u 1000:1000 nginx", "rsync -u src:/data dst", "Password outlook Office365 không đúng", "Mở https://github.com/org/app và gửi cho nam@bộ phận IT"])(
     "keeps ordinary text: %s", (text) => {
       expect(redact(text).text).toBe(text);
     });

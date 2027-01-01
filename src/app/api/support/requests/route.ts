@@ -30,7 +30,7 @@ export async function POST(request: Request) {
       enforceDemoRateLimit(request, body.verifyRunId ? "verify" : "intake");
       const row = await submitSupport(body, verifyModelOptions(request));
       return forViewer(row, dataScope().caller.tier === "reviewer");
-    });
+    }, (winner) => forViewer(winner, false));
   }, 201);
 }
 export async function GET(request: Request) {

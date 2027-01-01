@@ -148,7 +148,7 @@ export function classifyCompanySupport(text: string) {
     })).map(value => ({ ...value, group })));
   const found = matches.find(value => value.urgent) ?? matches.find(value => value.private) ?? matches[0];
   if (!found) return null;
-  if (/\b(?:read only|select|write|push)\s+(?:permissions?\s+)?access\b/.test(normalized)) return null;
+  if (!found.urgent && /\b(?:read only|select|write|push)\s+(?:permissions?\s+)?access\b/.test(normalized)) return null;
   // Business vocabulary in the purpose of an infrastructure request must not
   // steal its technical authority checks (for example DB export for reconciliation).
   if (!found.urgent && /\b(?:vpn|github|gitlab|postgresql|postgres|mysql|mongodb|database|db|kubernetes|k8s|pipeline|firewall|mfa|edr|dns|gpu|cloud|server|sandbox|kafka|clickhouse)\b/.test(normalized) &&

@@ -1,6 +1,6 @@
 import {
   CatmullRomCurve3, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshPhysicalMaterial, NoToneMapping,
-  PCFShadowMap, PerspectiveCamera, PMREMGenerator, Quaternion, Scene, TubeGeometry, Vector3, WebGLRenderer,
+  type Material, PCFShadowMap, PerspectiveCamera, PMREMGenerator, Quaternion, Scene, TubeGeometry, Vector3, WebGLRenderer,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import {
@@ -13,6 +13,19 @@ const fov = 24, cordPoints = 26, dockMs = 720, plugMs = 620;
 const ease = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
 const between = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 type Rect = { x: number; y: number; width: number; height: number };
+
+// Board and plug meshes own their geometry. Several sockets share one material.
+function removeModel(group: Group) {
+  group.removeFromParent();
+  const materials = new Set<Material>();
+  group.traverse((node) => {
+    if (!(node instanceof Mesh)) return;
+    node.geometry.dispose();
+    for (const material of Array.isArray(node.material) ? node.material : [node.material])
+      materials.add(material);
+  });
+  materials.forEach((material) => material.dispose());
+}
 
 /** One canvas for the whole site. It scrolls with the page and is drawn again only when something moved. */
 export class ExchangeScene {
@@ -189,11 +202,11 @@ export class ExchangeScene {
     const size = `${Math.round(target.width)}x${Math.round(target.height)}x${count}`;
     if (size !== this.size) {
       this.size = size;
-      if (this.board) this.desk.remove(this.board.group);
+      if (this.board) removeModel(this.board.group);
       this.board = buildBoard(target.width, target.height, count);
       this.desk.add(this.board.group);
       const plug = buildPlug(this.board.radius);
-      this.desk.remove(this.plug);
+      removeModel(this.plug);
       this.plug = plug;
       this.desk.add(plug);
       this.points = [];

@@ -11,7 +11,7 @@ const isSign = String.raw`(?:(?:\bis\b|(?:là|\bla)(?=[\s:=]))|[:=])`;
 const moreSigns = String.raw`[\s:=>]*`;
 const pastSigns = String.raw`(?![\s:=>])`;
 const labelledSecret = new RegExp(
-  String.raw`\b((?:aws[ _-]?(?:secret[ _-]?access[ _-]?key|access[ _-]?key[ _-]?id|session[ _-]?token)|secret[ _-]?access[ _-]?key|access[ _-]?key[ _-]?id|private[ _-]?key|${secretLabels})\s*(?:["']\s*)?${isSign}${moreSigns})${pastSigns}(?!${stateNotes})(?:"[^"]*"|'[^']*'|[^\s,;]+)`, "gi");
+  String.raw`\b((?:aws[ _-]?(?:secret[ _-]?access[ _-]?key|access[ _-]?key[ _-]?id|session[ _-]?token)|secret[ _-]?access[ _-]?key|access[ _-]?key[ _-]?id|private[ _-]?key|${secretLabels})\s*(?:["']\s*)?${isSign}${moreSigns}(?:-\s+)?)${pastSigns}(?!${stateNotes})(?:"[^"]*"|'[^']*'|[^\s,;]+)`, "gi");
 const adjacentSecret = new RegExp(
   String.raw`\b((?:${secretLabels})\s+)(?!${stateWords}|${afterLabel})(?:(?=[^\s,;]*\d)(?=[^\s,;]*\p{L})[^\s,;]{6,}|[A-Za-z0-9_./+@-]{6,}\b)`, "giu");
 // A date or an error code is readable only when the word before it announces one: "changed on: 2026-10-01".
@@ -27,8 +27,16 @@ const ownSecret = new RegExp(
   String.raw`((?<![\p{L}\p{N}_])(?:${secretLabels}|mk)(?:\s+(?:của (?:tôi|mình|em|tớ)|cua (?:toi|minh|em|to)|mới|moi|cũ|hiện tại|hien tai))+\s*${isSign}${moreSigns}["']?)${pastSigns}` +
   String.raw`(?!${stateNotes}|(?:không|khong)\s+\p{L})(?:[!-+\--:<-~]{4,}(?=[\s,;]|$)|[^\s,;]{8,})`, "giu");
 
+// Read a complete quoted value before shorter patterns can hide just one word of it.
+const quotedSecret = new RegExp(
+  String.raw`((?<![\p{L}\p{N}_])(?:${secretLabels}|passcode|passphrase|pass|mk)(?:[ \t]+[\p{L}\p{N}_-]{1,24}){0,5}?\s*${isSign}${moreSigns})(?:"[^"]*"|'[^']*')`, "giu");
+// With no separator, require a known service and preserve status reports and product names.
+const servicePassword = new RegExp(
+  String.raw`((?<![\p{L}\p{N}_])(?:password|passwd|passcode|pass|pwd|mật khẩu|mat khau|mk)\s+(?:wi-?fi|outlook|vpn|windows|office|github|gitlab)\s+)` +
+  String.raw`(?!${stateNotes}|${afterLabel}|(?:office365|microsoft365|windows1[01]|connection|authentication|validation)${wordEnd})(?:"[^"]*"|'[^']*'|[a-z\d]{8,}[.!?:)]*(?=[\s,;]|$))`, "giu");
+
 // "Mật khẩu wifi phòng họp Abc@12345": a few words name the place and the value follows without a sign.
-// Without a symbol it could also be a product name ("Office365"), so letters and digits alone count only after "wifi".
+// Require a symbol after an arbitrary place name. Keep mixed Unicode wifi values masked.
 const namedSecret = new RegExp(
   String.raw`((?<![\p{L}\p{N}_])(?:password|passwd|passcode|pass|pwd|mật khẩu|mat khau|mk)\s+(?:[\p{L}\p{N}_-]{1,24}\s+){1,3}?)(?!https?://|\[REDACTED|[A-Z0-9][A-Z0-9.!#$%&'*+/=?^_\x60{|}~-]*@[A-Z0-9-]+(?:\.[A-Z0-9-]+)+(?=[\s,;]|$))(?=[^\s,;]*\d)(?=[^\s,;]*\p{L})(?:(?=[^\s,;]*[!@#$%^&*])[^\s,;]{6,}|(?<=\bwi-?fi\s+)[^\s,;]{8,})`, "giu");
 
@@ -90,13 +98,10 @@ export function redact(text: string): { text: string; markers: string[] } {
     "TOKEN",
     "[REDACTED_TOKEN]",
   );
-  safe = safe.replace(
-    labelledSecret,
-    (_, prefix: string) => {
-      markers.add("SECRET_VALUE");
-      return prefix + "[REDACTED]";
-    },
-  );
+  for (const pattern of [quotedSecret, labelledSecret, servicePassword]) safe = safe.replace(pattern, (_, prefix: string) => {
+    markers.add("SECRET_VALUE");
+    return prefix + "[REDACTED]";
+  });
   // Tickets frequently paste `token VALUE` without `=` or `:`. Keep common
   // support phrases such as "password reset" intact, but redact value-like
   // material before it reaches extraction, persistence, audit or a model.

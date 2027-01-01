@@ -65,6 +65,14 @@ it("creates a pinned profile, account and audit only after approval", async () =
   expect(fake.rows.identity_audit.map((row) => row.action)).toEqual(["APPLICATION_SUBMITTED", "PROFILE_CREATED", "APPROVED"]);
   await expect(decideIdentityApplication(request.id, decision, "verified-it")).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
 });
+it.each(["approve", "reject"])("redacts the reason before storing a decision and all audit entries: %s", async (action) => {
+  const request = input();
+  await submitIdentityApplication(request);
+  await decideIdentityApplication(request.id, { ...decision, action, reason: "Demo password: Example1234" }, "verified-it");
+  const tracked = await trackIdentityApplication(request.id, request.trackingToken);
+  expect(tracked.reason).toBe("Demo password: [REDACTED]");
+  expect(JSON.stringify(fake.rows)).not.toContain("Example1234");
+});
 it("pins existing job permissions and refuses permission modification", async () => {
   const profile = { id: randomUUID(), version: 2, active: true, scopes: [scope], name: "Profile giả lập", createdAt: new Date().toISOString(), createdBy: "operator" };
   fake.rows.identity_profiles = [profile]; const request = { ...input(), job: { kind: "existing", profileId: profile.id, version: 2 } };

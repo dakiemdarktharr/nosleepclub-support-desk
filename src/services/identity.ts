@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { MongoServerError, type ClientSession, type Db } from "mongodb";
 import { applicationInputSchema, decisionSchema, generateEmployeeId, profileSchema, scopeKey,
   type IdentityApplication, type IdentityAudit, type EmployeeAccount, type JobProfile } from "@/domain/identity";
+import { redact } from "@/domain/redaction";
 import { identityStore, identityTransaction } from "@/lib/identity-store";
 import { SupportError } from "@/lib/support-repository";
 
@@ -54,6 +55,7 @@ export async function trackIdentityApplication(id: string, token: string) {
 }
 export async function decideIdentityApplication(id: string, value: unknown, actor: string) {
   const decision = decisionSchema.parse(value);
+  decision.reason = redact(decision.reason).text;
   try {
     return await identityTransaction(async (db, session) => {
       const applications = db.collection<IdentityApplication>("identity_applications");
