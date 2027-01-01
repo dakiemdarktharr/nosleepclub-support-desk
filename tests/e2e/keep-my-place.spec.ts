@@ -113,6 +113,9 @@ test("each page has its own title in the chosen language", async ({ page }) => {
 test("employee suggestions close when the box is left and do not open by themselves", async ({ page }) => {
   await page.route("**/api/support/requests?view=employee-suggestions*", (route) => route.fulfill({ json: { success: true, data: ["EMP-001", "EMP-002"] } }));
   await page.goto("/review");
+  // The queue mounts after the session check. Only then can visibility tell us
+  // whether the mobile filter panel needs opening.
+  await expect(page.locator(".it-scope-note")).toBeVisible();
   const filters = page.getByRole("button", { name: "Bộ lọc", exact: true });
   if (await filters.isVisible()) await filters.click();
   await page.locator("#review-employee-id").fill("EMP");
