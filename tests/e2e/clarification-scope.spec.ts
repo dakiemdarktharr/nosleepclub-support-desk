@@ -123,3 +123,11 @@ test("staff pages stay closed until a session check succeeds on focus", async ({
     await expect(label).toContainText("Dữ liệu mẫu");
   }
 });
+
+for (const text of ["co khoi dong co may phat", "co khoi luong lon"]) {
+  test("ambiguous unaccented reports stay urgent: " + text, async ({ page }) => {
+    const { region, result } = await preview(page, text);
+    expect(result.decision.ruleIds).toContain("COMPANY-WORKPLACE_SAFETY-URGENT");
+    await expect(region).toContainText("Không chờ phản hồi trong ứng dụng");
+  });
+}

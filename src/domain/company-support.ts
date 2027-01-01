@@ -141,12 +141,26 @@ export function companyTopic(intent: string) {
 export function privateCompanyTopic(request: Pick<CanonicalRequest, "intentLabel" | "subrequests">) {
   return [request, ...request.subrequests].map(part => companyTopic(part.intentLabel)).find(topic => topic?.private);
 }
+// Without tones, "co khoi dong co" can report engine smoke and
+// "co khoi luong lon" can report a lot of smoke. Require positive context
+// for a startup or workload, and leave any other smoke report intact.
+function disambiguateSmoke(phrase: string, prefix: string, offset: number, source: string) {
+  const before = normalize(source.slice(Math.max(0, offset - 64), offset));
+  const after = normalize(source.slice(offset + phrase.length, offset + phrase.length + 64));
+  const startup = /^dong (?:lai )?duoc khong\b/.test(after) ||
+    (/\b(?:may tinh|may in|laptop|pc|thiet bi|dien thoai|may)$/.test(before) &&
+      /^dong (?:lai )?(?:nhung van|binh thuong|thanh cong|len khong)\b/.test(after));
+  const workload = /^luong cong viec\b/.test(after) ||
+    (/\b(?:cong viec|nhiem vu|du an)$/.test(before) && /^luong\b/.test(after));
+  return startup || workload ? prefix + "nonsmoke" : phrase;
+}
+
 export function classifyCompanySupport(text: string) {
   // Resolve unambiguous non-smoke words before tone folding. Bare "co khoi"
   // still reports smoke, as does explicit "khói" in any context.
   const normalized = normalize(text.normalize("NFC")
     .replace(/(?<!\p{L})(?:khởi|khối|khỏi)(?!\p{L})/giu, "nonsmoke")
-    .replace(/(?<!\p{L})(c[oó][\s_-]+)khoi(?=[\s_-]+(?:dong|động|luong|lượng)(?!\p{L}))/giu, "$1nonsmoke")
+    .replace(/(?<!\p{L})(c[oó][\s_-]+)khoi(?!\p{L})/giu, disambiguateSmoke)
     .replace(/(?<!\p{L})cháy(?!\p{L})/giu, "blaze")
     .replace(/n['’]t\b/gi, " not"));
   const matches = companyServiceGroups.flatMap(group => companyServices[group].topics

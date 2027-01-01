@@ -20,6 +20,8 @@ const urgent = "COMPANY-WORKPLACE_SAFETY-URGENT";
 it.each([
   "Máy tính có khởi động lại được không?", "May tinh co khoi dong lai duoc khong?",
   "Máy in có khởi động nhưng vẫn offline", "Công việc có khối lượng lớn",
+  "Nhiem vu co khoi luong lon", "Du an co khoi luong cong viec cao",
+  "May in co khoi dong lai nhung van offline", "May tinh co khoi dong duoc khong?",
   "Cong viec co khoi luong lon", "Máy in CÓ KHỞI ĐỘNG".normalize("NFD"),
   "Máy in có khởi động lại nhưng vẫn offline", "May in co khoi-dong nhung van offline",
   "Máy in có khối mực mới", "Máy in không có khói khi khởi động",
@@ -37,6 +39,10 @@ it.each([
 
 it.each([
   "Có khói ở văn phòng", "Có khói từ máy in khi khởi động", "Co khoi tu may in",
+  "co khoi dong co may phat", "co khoi luong lon", "Co khoi dong", "Co khoi luong",
+  "May in co khoi dong co ben canh", "co khoi dong quanh may",
+  "May in co khoi dong lai, co khoi luong lon", "Co khoi dong lai duoi tran nha",
+  "Có khói lượng lớn", "Có khói động cơ máy phát", "Co khoi dong co khi khoi dong lai",
   "Co khoi", "Co khoi khi khoi dong", "CÓ KHÓI!".normalize("NFD"),
   "Máy in có khởi động nhưng có khói", "Máy in có khởi động, khói bốc lên",
   "Máy in có khởi động, có mùi khét", "Máy tính có khói đọng quanh màn hình",
