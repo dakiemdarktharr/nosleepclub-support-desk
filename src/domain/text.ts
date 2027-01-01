@@ -21,7 +21,7 @@ import { extractNetworkFacts, isSingleNetworkPort, isSingleNetworkProtocol, netw
 
 // Extraction fixes do not change rule definitions, but previously parsed
 // previews must be re-evaluated before confirmation under the new boundary.
-export const INTAKE_REVISION = "support-intake-v10-context-routing";
+export const INTAKE_REVISION = "support-intake-v11-decision-context";
 
 // One vocabulary for extracting a labelled fact and keeping it with its request.
 const factLabels: Record<string, string> = {
@@ -797,6 +797,17 @@ export function safeDeterministicGuidance(input: SupportInput, baseline: Canonic
   return symptomPatterns[baseline.intentLabel]?.test(text) ?? false;
 }
 
+// A repository can identify the failed pipeline. Keep explicit permission and
+// change requests on the existing access / operational paths.
+function reportsPipelineFailure(text: string) {
+  const failure = /\b(?:pipeline|ci\/cd)\b[^,;.!?]{0,55}\b(?:fail(?:ed|ing|s|ure)?|broken|error|loi|that bai)\b|\b(?:failed|broken|loi)\s+(?:pipeline|ci\/cd)\b/;
+  const operation = /\b(?:access|permissions?|roles?|grant|invite|add|give|read|write|admin|owner|maintain|quyen|truy cap|cap|them|deploy|rerun|restart|configure|change|modify|delete|push|merge|trien khai|chay lai|cau hinh|thay doi|xoa)\b/;
+  // An isolated field value like "pipeline: read" is an identifier. Only
+  // ignore it for this routing comparison, never in risk or fact extraction.
+  const description = text.replace(/\b(?:repo(?:sitory)?|pipeline)\s*[:=]\s*[\w./]+(?=\s*(?:[,;!?]|$))/g, " ");
+  return failure.test(description) && !operation.test(description);
+}
+
 function classifyFallback(text: string): [ServiceGroup, string, RequestKind] {
   text = resetChoiceContext(text);
   // A technical noun in a definition question is not a request to change it.
@@ -870,8 +881,10 @@ function classifyFallback(text: string): [ServiceGroup, string, RequestKind] {
     return ["SECURITY", "SECURITY_INCIDENT", "INCIDENT"];
   if (asserted(text, /\b(?:ports?|firewall|rdp|dns|public ip|proxy)\b|\bcong\s+(?:(?:dich|nguon)\s+)?\d/))
     return ["NETWORK_VPN", "PORT_OPEN_REQUEST", "CONFIGURATION_CHANGE"];
-  if (/github|gitlab|\bgit\b|repository|\brepo\b/.test(text))
+  if (/github|gitlab|\bgit\b|repository|\brepo\b/.test(text)) {
+    if (reportsPipelineFailure(text)) return ["CI_CD", "PIPELINE_FAILED", "SAFE_DIAGNOSTIC"];
     return ["GIT_PERMISSION", "GIT_READ_ACCESS", "ACCESS_REQUEST"];
+  }
   if (
     /database|\bdb\b|mysql|postgres|redis|mongodb|clickhouse|sql/.test(text)
   ) {
@@ -1089,6 +1102,8 @@ export function extractText(rawText: string): Extraction {
   if (serviceGroup === "GIT_PERMISSION") {
     const provider = text.match(/\b(github|gitlab)\b/);
     if (provider) entities.provider = provider[1];
+  }
+  if (serviceGroup === "GIT_PERMISSION" || serviceGroup === "CI_CD") {
     const repository = rawText.match(/\b(?:repo|repository)\s+([A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+){1,5})(?=\s|[,;.!?]|$)/i);
     if (repository) entities.repository = repository[1].replace(/\.+$/, "");
   }
@@ -1328,6 +1343,10 @@ export function extractIntake(
       /INCIDENT|OUTAGE|MALWARE|PHISHING|LOST|STOLEN/.test(selectedIntent)
     )
       requestKind = "INCIDENT";
+    // Some catalog labels have no kind suffix. Accept an explicit read-only
+    // choice only for an intent covered by the guidance policy.
+    else if (input.requestKind && equivalentGuidanceKinds(input.requestKind, "SAFE_DIAGNOSTIC", selectedIntent))
+      requestKind = input.requestKind;
     else
       requestKind =
         selectedIntent === "UNKNOWN_SUPPORT_REQUEST"

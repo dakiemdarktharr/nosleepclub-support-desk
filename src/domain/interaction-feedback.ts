@@ -14,12 +14,28 @@ export function normalizedFeedback(text: string) {
 
 // Keep negation local to a transfer request, independently of the security
 // parser. A later affirmative request can still be acted on.
-const refusal = /\b(?:(?:khong|chua|dung)(?: (?:can|muon|hay))? (?:chuyen|noi chuyen|tro chuyen|ket noi|nho|(?:(?:duoc|cho (?:toi|minh|em)) )?gap)|(?:not|never)(?: (?:want|need)(?: to)?)? (?:transfer|connect|speak|talk|chat|pass))\b[^.,;!?\n]{0,35}?\b(?:nhan vien|nguoi ho tro|admin|it support|human(?: agent)?|person|agent|support|staff member)\b/g;
+const refusal = /\b(?:(?:khong|chua|dung)(?: (?:he|con))?(?: (?:can|muon|hay))? (?:chuyen|noi chuyen|tro chuyen|ket noi|nho|(?:(?:duoc|cho (?:toi|minh|em)) )?gap)|(?:not|never|no longer) (?:(?:want|need)(?: to)? )?(?:transfer|connect|speak|talk|chat|pass|need|want|require)|no need for)\b[^.,;!?\n]{0,35}?\b(?:nhan vien|nguoi ho tro|admin|it support|human(?: agent)?|person|agent|support|staff member)\b/g;
+
+// Remove only the reported contact. Another clause can still ask for a transfer.
+const pastContact = /\b(?:(?:da|vua|tung|recently|hom qua(?: (?:toi|minh|em))?)(?: (?:duoc|tung|recently|vua))? (?:noi chuyen|tro chuyen|chuyen|ket noi|lien he|nho|gap)|(?:spoke|spoken|talked|chatted|met|transferred|connected|contacted))\b[^.,;!?\n]{0,28}?\b(?:nhan vien|nguoi ho tro|admin|it support|human(?: agent)?|person|agent|support|staff member)\b/g;
+const completedContact = /\b(?:noi chuyen|tro chuyen|lien he|gap|nho) (?:voi )?(?:nhan vien(?: ho tro)?|nguoi ho tro|admin) (?:roi|hom qua)\b/g;
+
+function contactText(text: string) {
+  // Keep “nhớ” distinct from “nhờ” and “mới” distinct from “mời” before folding accents.
+  return normalizedFeedback(text.normalize("NFC")
+    .replace(/(?<!\p{L})nhớ(?!\p{L})/giu, "remember")
+    .replace(/(?<!\p{L})mới(?!\p{L})/giu, "recently"))
+    // Contact verbs and their targets must belong to the same clause.
+    .replace(/\b(?:nhung|nen|va|but|so|and|however)\b/g, ",");
+}
+
+export function reportsPastContact(text: string) {
+  const value = contactText(text);
+  return Boolean(value.match(pastContact) || value.match(completedContact));
+}
 
 export function observedHandoffText(text: string) {
-  // "Nhớ" (remember) and "nhờ" (ask) otherwise fold to the same token.
-  return normalizedFeedback(text.normalize("NFC").replace(/(?<!\p{L})nhớ(?!\p{L})/giu, "remember"))
-    .replace(refusal, " ");
+  return contactText(text).replace(refusal, " ").replace(pastContact, " ").replace(completedContact, " ");
 }
 
 /** Match a direct request at a clause boundary, excluding reports of earlier conversations. */
@@ -60,6 +76,6 @@ export function expressesFrustration(text: string): boolean {
 }
 
 export function declinesHumanSupport(text: string): boolean {
-  const value = normalizedFeedback(text);
+  const value = contactText(text);
   return Boolean(value.match(refusal)) || /\b(?:khong|chua) (?:can|muon).{0,35}(?:nhan vien|admin|nguoi|chuyen)|\b(?:do not|don't|not) (?:want|need).{0,25}(?:human|person|agent)|\b(?:dung chuyen|tiep tuc voi luna|stay with luna)\b/.test(value);
 }

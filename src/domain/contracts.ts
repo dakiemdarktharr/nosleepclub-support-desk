@@ -293,7 +293,7 @@ export type SupportRequest = {
   incidentId?: string;
   incident?: import("../lib/support-incidents").IncidentView;
   sharedReplies?: import("./request-groups").SharedReply[];
-  stepExplanations?: Array<{ step: number; text: string; timestamp: string }>;
+  stepExplanations?: Array<{ step: number; text: string; timestamp: string; assistanceRound?: number }>;
   canonical: CanonicalRequest | null;
   decision: Decision | null;
   assistance: Assistance[];

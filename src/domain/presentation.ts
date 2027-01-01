@@ -1,4 +1,5 @@
 import type { RequestStatus } from "./contracts";
+import { fieldOptions } from "./catalog";
 import { companyServices } from "./company-support";
 export const intentLabels: Record<string, string> = {
   ...Object.fromEntries(Object.values(companyServices).flatMap(service => service.topics.map(topic => [topic.id, topic.label]))),
@@ -249,4 +250,9 @@ export const statusLabels: Record<RequestStatus, string> = {
 export const intentName = (value: string) =>
   intentLabels[value] ?? "Nhu cầu hỗ trợ";
 export const optionName = (value: string) => optionLabels[value] ?? value;
+// A free-form identifier can have the same spelling as an option in a different field.
+export function displayFieldValue(field: string, value: string, translate: (value: string) => string) {
+  return Object.hasOwn(fieldOptions, field) && fieldOptions[field].includes(value)
+    ? translate(optionName(value)) : value;
+}
 export const displayId = (id: string) => "HT-" + id.slice(0, 8).toUpperCase();

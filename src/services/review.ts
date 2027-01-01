@@ -22,6 +22,7 @@ import {
   updateSupportRequest,
 } from "@/lib/support-repository";
 import { createAssistanceWithFallback as createAssistance, modelFailure, type ModelOptions } from "@/lib/support-model";
+import { currentAssistance } from "@/domain/current-assistance";
 import { completeAnalysis, auditEvent, prepareInput } from "./support";
 import { verifyApproval } from "./approvals";
 import { isEmployeeIdentityField } from "@/domain/employee-identity";
@@ -258,9 +259,10 @@ export async function feedbackSupport(
       "Yêu cầu chưa sẵn sàng hoặc đã kết thúc.",
       409,
     );
+  const guide = currentAssistance(snapshot);
   if (
     ["RESOLVED", "STILL_BROKEN", "EXPLAIN"].includes(input.choice) &&
-    (snapshot.status !== "AUTO_APPROVED" || !snapshot.assistance.length)
+    (snapshot.status !== "AUTO_APPROVED" || !guide)
   )
     throw new SupportError(
       "INVALID_TRANSITION",
@@ -292,13 +294,14 @@ export async function feedbackSupport(
   const sentiment = assessment?.sentiment ?? "neutral";
   if (input.choice === "EXPLAIN") {
     const step =
-      snapshot.assistance.at(-1)?.stepByStepInstructions[input.step ?? -1];
+      guide?.stepByStepInstructions[input.step ?? -1];
     if (!step)
       throw new SupportError("INVALID_STEP", "Chọn bước cần giải thích.", 422);
     return updateSupportRequest(id, input.version, (request) => {
       const text = explainStep(step);
       (request.stepExplanations ??= []).push({
         step: input.step!,
+        assistanceRound: request.assistance.length,
         text,
         timestamp: new Date().toISOString(),
       });
@@ -350,9 +353,9 @@ export async function feedbackSupport(
       input.choice === "RESOLVED" &&
       request.canonical &&
       !request.canonical.conversation &&
-      request.assistance.length > 0
+      guide
     ) {
-      const answer = request.assistance.at(-1)!;
+      const answer = guide;
       const safeAnswer = redact(answer.answer?.text || answer.summary).text;
       request.knowledgeCandidate = {
         status: "PENDING_REVIEW",
@@ -392,6 +395,7 @@ export async function feedbackSupport(
         request.status === "ESCALATED" ? "HANDOFF" : "FEEDBACK",
         "employee-demo",
         `Phản hồi sentiment ${sentiment}; lựa chọn ${input.choice}. Giữ lịch sử hướng dẫn; không có side effect bên ngoài.`,
+        nextAssistance ?? guide,
       ),
     );
   });

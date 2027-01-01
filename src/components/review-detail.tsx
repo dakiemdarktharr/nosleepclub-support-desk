@@ -27,6 +27,7 @@ import { canReview, type ReviewAction } from "@/domain/transitions";
 import {
   displayId,
   statusLabels,
+  displayFieldValue,
   optionName,
   intentName,
 } from "@/domain/presentation";
@@ -235,7 +236,7 @@ export function ReviewDetail({
               <small>{t("Đã che thông tin nhạy cảm")}</small>
             </div>
             <p className="it-request-text whitespace-pre-wrap">{t.exact(request.originalQuestion || request.input.rawText || "Người gửi chọn yêu cầu theo danh mục.")}</p>
-            {!request.originalQuestion && !request.input.rawText && <dl className="it-request-fields">{Object.entries(request.input.fields).filter(([key]) => !["employeeId", "department"].includes(key)).map(([key, value]) => <div key={key}><dt>{t(labelForField(key))}</dt><dd>{t(optionName(value))}</dd></div>)}</dl>}
+            {!request.originalQuestion && !request.input.rawText && <dl className="it-request-fields">{Object.entries(request.input.fields).filter(([key]) => !["employeeId", "department"].includes(key)).map(([key, value]) => <div key={key}><dt>{t(labelForField(key))}</dt><dd>{displayFieldValue(key, value, t)}</dd></div>)}</dl>}
           </section>
           <ReviewSummary key={request.id} id={request.id} version={request.version} />
           {!!request.sharedReplies?.length && <section className="it-surface it-intake" aria-label={t("Phản hồi chung")}>
@@ -359,7 +360,7 @@ export function ReviewDetail({
               {Object.entries(request.input.fields).map(([key, value]) => (
                 <div key={key}>
                   <dt>{t(labelForField(key))}</dt>
-                  <dd>{t(optionName(value))}</dd>
+                  <dd>{displayFieldValue(key, value, t)}</dd>
                 </div>
               ))}
               <div>

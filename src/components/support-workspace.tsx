@@ -20,7 +20,7 @@ import {
   isEmployeeIdentityField,
 } from "@/domain/employee-identity";
 import { EmployeeIdentityFields } from "@/components/employee-identity-fields";
-import { intentName, optionName } from "@/domain/presentation";
+import { displayFieldValue, intentName } from "@/domain/presentation";
 import { extractIntake } from "@/domain/text";
 import { missingFacts } from "@/domain/policy";
 import type { DurationProposal } from "@/domain/access-defaults";
@@ -414,7 +414,7 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
                     .map(([key, value]) => (
                       <div key={key}>
                         <dt>{t(labelForField(key))}</dt>
-                        <dd>{t(optionName(value))}</dd>
+                        <dd>{displayFieldValue(key, value, t)}</dd>
                       </div>
                     ))}
                 </dl>

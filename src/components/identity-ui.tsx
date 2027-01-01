@@ -140,6 +140,22 @@ export function IdentityTracking() {
       if (current === sequence.current) setBusy(false);
     }
   }
-  useEffect(() => { const hash = new URLSearchParams(window.location.hash.slice(1)); const key = hash.get("id") ?? "", secret = hash.get("token") ?? ""; setId(key); setToken(secret); if (key && secret) void load(key, secret); }, []);
+  useEffect(() => {
+    const attempts = sequence;
+    function readReceipt() {
+      invalidate();
+      const hash = new URLSearchParams(window.location.hash.slice(1));
+      const key = hash.get("id") ?? "", secret = hash.get("token") ?? "";
+      setId(key);
+      setToken(secret);
+      if (key && secret) void load(key, secret);
+    }
+    readReceipt();
+    window.addEventListener("hashchange", readReceipt);
+    return () => {
+      attempts.current++;
+      window.removeEventListener("hashchange", readReceipt);
+    };
+  }, []);
   return <main className="identity-page"><section className="identity-card"><Link href="/login">{t("← Đăng nhập")}</Link><h1>{t("Theo dõi đơn cấp ID")}</h1><p>{t("Mở liên kết riêng trong biên nhận hoặc nhập mã và khóa theo dõi.")}</p><form className="identity-form" onSubmit={(e) => { e.preventDefault(); void load(id, token); }}><label>{t("Mã đơn")}<input required value={id} onChange={(e) => { setId(e.target.value); invalidate(); }} /></label><label>{t("Khóa theo dõi")}<input required autoComplete="off" value={token} onChange={(e) => { setToken(e.target.value); invalidate(); }} /></label><Button disabled={busy}>{t(busy ? "Đang tải…" : "Xem trạng thái")}</Button></form>{error && <Alert tone="error">{t(error)}</Alert>}{data && <section className="identity-result" aria-live="polite"><p className="lead">{t(identityStatus[data.status])}</p><h2>{data.fullName}</h2><p>{t(data.jobName)}</p>{data.reason && <Alert>{t(data.reason)}</Alert>}{data.employeeId ? <><h3>{t("ID chính thức của bạn")}</h3><p className="issued-id">{data.employeeId}</p><p>{t("Về Đăng nhập, nhập đúng ID này để gửi yêu cầu. Truy cập bằng ID hiện là demo; quyền quản trị danh tính chỉ có ở tài khoản được operator cấp vai trò riêng.")}</p><Link className="button primary" href="/login">{t("Đăng nhập bằng ID")}</Link></> : <p>{t("Chưa cấp ID. ")}{t(data.status === "REJECTED" ? "Xem lý do và gửi đơn mới với thông tin phù hợp." : "Quản trị viên sẽ xem xét đơn; dùng nút Xem trạng thái để cập nhật.")}</p>}<h3>{t("Phạm vi đã yêu cầu")}</h3><ScopeList scopes={data.scopes} />{data.grantedScopes && <><h3>{t("Phạm vi quản trị viên đã duyệt")}</h3><ScopeList scopes={data.grantedScopes} /></>}{data.status === "REJECTED" && <Link href="/identity/new">{t("Gửi đơn mới")}</Link>}</section>}</section></main>;
 }

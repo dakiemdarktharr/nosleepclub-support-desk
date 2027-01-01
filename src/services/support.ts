@@ -1,4 +1,5 @@
 import { observedHandoffText, requestsHumanContact } from "@/domain/interaction-feedback";
+import { currentAssistance } from "@/domain/current-assistance";
 import { joinIncident } from "@/lib/support-incidents";
 import { sharedFaqAnswer } from "@/lib/shared-faq-cache";
 import { readGuidanceAnswer, withGuidanceAnswerCache } from "@/lib/guidance-answer-cache";
@@ -63,15 +64,16 @@ export function auditEvent(
   action: string,
   actor: string,
   explanation: string,
+  assistance = currentAssistance(request),
 ): AuditEvent {
   return {
     division: request.decision?.division,
     ...(request.canonical ? { model: request.canonical.model } : {}),
-    ...(request.assistance.length ? {
-      assistanceSource: request.assistance.at(-1)!.source,
-      generationReason: request.assistance.at(-1)!.generationReason,
-      assistanceModel: request.assistance.at(-1)!.model,
-      fallbackReason: request.assistance.at(-1)!.fallbackReason ?? request.assistance.at(-1)!.answer?.fallbackReason,
+    ...(assistance ? {
+      assistanceSource: assistance.source,
+      generationReason: assistance.generationReason,
+      assistanceModel: assistance.model,
+      fallbackReason: assistance.fallbackReason ?? assistance.answer?.fallbackReason,
     } : {}),
     id: randomUUID(),
     requestId: request.id,

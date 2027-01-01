@@ -1,4 +1,5 @@
 "use client";
+import { currentAssistance } from "@/domain/current-assistance";
 import { useT } from "@/lib/i18n";
 import Link from "next/link";
 import { IncidentUpdates } from "./incident-panel";
@@ -132,12 +133,23 @@ export function RequestDetail({ id }: { id: string }) {
     );
   // A handoff keeps the current guide visible. A new conversation decision
   // without assistance leaves the previous answer in history instead.
-  const handedOff = request?.status === "ESCALATED" &&
-    request.events.findLast(event => event.beforeStatus !== event.afterStatus)?.action === "HANDOFF";
-  const latest = request && (request.status === "AUTO_APPROVED" || handedOff) ? request.assistance.at(-1) : undefined;
+  const transition = request?.events.findLast(event => event.beforeStatus !== event.afterStatus);
+  const handedOff = request?.status === "ESCALATED" && transition?.action === "HANDOFF" &&
+    transition.beforeStatus === "AUTO_APPROVED" && transition.assistanceSource;
+  const latest = request?.status === "AUTO_APPROVED" ? currentAssistance(request)
+    : handedOff ? request.assistance.at(-1) : undefined;
   // A newer guide may have fewer steps than the one the choice was made on.
   const chosenStep = latest && step < latest.stepByStepInstructions.length ? step : 0;
   const canGuide = request?.status === "AUTO_APPROVED" && !!latest;
+  const explanations = (historical: boolean) => request?.stepExplanations?.map((item, index) => {
+    // Legacy entries without a round are unambiguous only for a single guide.
+    const current = !!latest && (item.assistanceRound ?? 1) === request.assistance.length;
+    if (current === historical) return null;
+    return <div className="answer-bubble" key={index}>
+      <h2>{t("Giải thích bước ")}{item.step + 1}</h2>
+      <p>{t(item.text)}</p>
+    </div>;
+  });
   const currentNote =
     request?.status === "REJECTED"
       ? "Yêu cầu đã bị từ chối. Xem lý do bên dưới hoặc tạo yêu cầu mới nếu tình huống thay đổi."
@@ -212,12 +224,7 @@ export function RequestDetail({ id }: { id: string }) {
                 />
               )}
             {active && latest && <AssistanceHistory items={[latest]} />}
-            {request.stepExplanations?.map((item, index) => (
-              <div className="answer-bubble" key={index}>
-                <h2>{t("Giải thích bước ")}{item.step + 1}</h2>
-                <p>{t(item.text)}</p>
-              </div>
-            ))}
+            {explanations(false)}
             {/* Always on the page: a screen reader announces only what is added to a region it already knows. */}
               <section aria-label={messages.length ? t("Tin nhắn từ nhân viên") : undefined} aria-live="polite" aria-relevant="additions">
                 {messages.length > 0 && <ol className="reviewer-messages">
@@ -391,6 +398,7 @@ export function RequestDetail({ id }: { id: string }) {
                 latest ? request.assistance.slice(0, -1) : request.assistance
               }
             />
+            {explanations(true)}
             <RequestProgress events={request.events} />
           </details>
           <div className="actions">
