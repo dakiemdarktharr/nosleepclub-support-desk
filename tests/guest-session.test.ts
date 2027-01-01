@@ -55,3 +55,15 @@ it.each(guestDepartments)("department %s grants no employee identity or policy a
   expect(canonical.entities.employeeId).toBeUndefined();
   expect(canonical.riskSignals).toContain("PUBLIC_EXPOSURE");
 });
+
+it("keeps a new department when a valid old value is readable but storage is full", async () => {
+  vi.resetModules();
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  vi.stubGlobal("window", { sessionStorage: {
+    getItem: () => "it",
+    setItem: () => { throw new DOMException("Synthetic quota", "QuotaExceededError"); },
+  } });
+  const { startGuestSession, ensureGuestSession } = await import("@/lib/guest-demo-session");
+  expect([ensureGuestSession(), startGuestSession(), ensureGuestSession(), startGuestSession()])
+    .toEqual(["it", "engineering", "engineering", "it"]);
+});

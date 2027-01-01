@@ -21,7 +21,7 @@ import { extractNetworkFacts, isSingleNetworkPort, isSingleNetworkProtocol, netw
 
 // Extraction fixes do not change rule definitions, but previously parsed
 // previews must be re-evaluated before confirmation under the new boundary.
-export const INTAKE_REVISION = "support-intake-v9-structured-emergencies";
+export const INTAKE_REVISION = "support-intake-v10-context-routing";
 
 // One vocabulary for extracting a labelled fact and keeping it with its request.
 const factLabels: Record<string, string> = {
@@ -102,7 +102,15 @@ function statedDuration(rawText: string) {
   if (range) return range[0]; // Preserve ambiguity so missingFacts asks, not choose the smaller interval.
   const numeric = [...numericText.matchAll(
     /(?<![\w.])[-+−–]?\d+(?:\.\d+)?\s*(?:hours?|hrs?|h\b|days?|ngày|ngay|giờ|gio|tiếng|tieng|phút|phut|minutes?)(?![A-Za-z])/gi,
-  )];
+  )].filter((match, index, all) => {
+    // Exclude a clock time, never shorten an ambiguous range to a single TTL.
+    if (!/^(?:[01]?\d|2[0-3])\s*(?:gio|h)$/.test(normalize(match[0]))) return true;
+    const prefix = normalize(numericText.slice(0, match.index));
+    if (!/\b(?:tu|luc|since|started at|bat dau)(?: (?:luc|khoang|around))?$/.test(prefix)) return true;
+    const next = all[index + 1];
+    const between = normalize(numericText.slice(match.index + match[0].length, next?.index));
+    return all.length > 1 && !/\b(?:trong|for|duration|ttl|thoi han)\b/.test(between);
+  });
   const intervals = [...new Set(numeric.map(match =>
     `${/^[-−–]/.test(match[0]) ? "negative " : ""}${normalizeFact(match[0])}`,
   ))];
@@ -860,7 +868,7 @@ function classifyFallback(text: string): [ServiceGroup, string, RequestKind] {
     return ["ACCOUNT_ACCESS", "ACCOUNT_LOGIN", "SAFE_DIAGNOSTIC"];
   if (/phishing|malware|security incident|data breach/.test(text))
     return ["SECURITY", "SECURITY_INCIDENT", "INCIDENT"];
-  if (asserted(text, /\b(?:ports?|firewall|rdp|dns|public ip|vpn|proxy)\b|\bcong\s+(?:(?:dich|nguon)\s+)?\d/))
+  if (asserted(text, /\b(?:ports?|firewall|rdp|dns|public ip|proxy)\b|\bcong\s+(?:(?:dich|nguon)\s+)?\d/))
     return ["NETWORK_VPN", "PORT_OPEN_REQUEST", "CONFIGURATION_CHANGE"];
   if (/github|gitlab|\bgit\b|repository|\brepo\b/.test(text))
     return ["GIT_PERMISSION", "GIT_READ_ACCESS", "ACCESS_REQUEST"];
@@ -914,6 +922,23 @@ function classifyFallback(text: string): [ServiceGroup, string, RequestKind] {
   if (/how to|lam sao|huong dan|cach su dung/.test(text))
     return ["OTHER", "GENERAL_HOW_TO", "GUIDANCE"];
   return ["OTHER", "UNKNOWN_SUPPORT_REQUEST", "OTHER"];
+}
+
+// A VPN can be either the subject of a failure or the object of "cannot
+// access". Keep the predicate local and never treat a VPN noun as a port.
+function reportsVpnFailure(text: string) {
+  if (!/\bvpn\b/.test(text) ||
+      hasDirectNetworkOperation(text) || standardVpnAccess(text) ||
+      /\b(?:ports?|firewall|cong \d+|cau hinh|configure|grant|cap quyen|permissions?)\b/.test(text)) return false;
+  const value = text.replace(/n['’]t\b/g, " not").replace(/[:,]/g, " ").replace(/\s+/g, " ");
+  const failure = /\b(?:khong|chua) (?:the )?(?:vao|truy cap|ket noi|hoat dong)(?: duoc)?\b|\b(?:mat ket noi|rot mang|ngat ket noi|stopped working|keeps? (?:dropping|disconnecting)|drops? (?:out|frequently)|(?:can ?not|not|unable to) (?:work(?:ing)?|connect(?:ing)?|access))\b/g;
+  for (const match of value.matchAll(failure)) {
+    const before = value.slice(0, match.index).trim();
+    const after = value.slice(match.index + match[0].length).trim();
+    if (/\bvpn(?: (?:cua|tren|may|tinh|toi|minh|em|bi|cu|dang|van|lai|connection|on|my|the|laptop|computer|is|does|has|still|can)){0,6}$/.test(before) ||
+        /^(?:(?:vao|voi|to|the|my|our|corporate) ){0,3}vpn\b/.test(after)) return true;
+  }
+  return false;
 }
 
 // Specific symptom/subject pairs compete by specificity before broad catalog hints.
@@ -999,7 +1024,7 @@ function classify(rawText: string): [ServiceGroup, string, RequestKind] {
       pattern: /\b(?:phan mem|software|license)\b.{0,50}\b(?:loi kich hoat|activation (?:error|fail))\b/ },
   ];
   const matches = candidates.filter((candidate) =>
-    candidate.pattern.test(relevant),
+    candidate.pattern.test(relevant) || candidate.label === "VPN_NOT_CONNECTING" && reportsVpnFailure(relevant),
   );
   if (matches.length) {
     const best = Math.max(...matches.map((candidate) => candidate.score)),

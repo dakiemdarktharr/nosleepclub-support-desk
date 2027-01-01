@@ -13,6 +13,16 @@ type CompanyService = { label: string; team: string; preparation: string; topics
 const topic = (id: string, label: string, pattern: RegExp, required: string[] = [], privacy: "normal" | "private" | "urgent" = "normal"): Topic =>
   ({ id, label, pattern, required, private: privacy === "private", urgent: privacy === "urgent" });
 
+// Match the event itself, leaving negation in the preceding clause. A source
+// can precede or follow the smoke, independently of the device or location.
+const emergency = new RegExp(String.raw`\b(?:` + [
+  "hoa hoan|bao chay|chay no|boc chay|blaze|(?:is|are) burning|on fire|caught fire|fire (?:at|in|inside|near)",
+  "co khoi|(?:boc|nha|phat|toa|phun) khoi|khoi (?:dang )?(?:boc|toa|bay|tu)",
+  "there(?: is|['’]s) (?:a fire|smoke)(?=[.!?,;]|$)|smoke (?:at|in|inside|from|(?:is )?(?:coming|rising|pouring|billowing) (?:out of|from))",
+  "(?:emitting|producing|giving off) smoke|(?:printer|device|laptop|computer|battery|charger) is smoking",
+  "mui khet|ro ri gas|dien giat|gas leak|immediate danger",
+].join("|") + String.raw`)\b`);
+
 /** Proposed routing and preparation guidance, never official VNG entitlements,
  * HR decisions, legal advice, spending limits or approval authority. */
 export const companyServices: Record<CompanyServiceGroup, CompanyService> = {
@@ -111,7 +121,7 @@ export const companyServices: Record<CompanyServiceGroup, CompanyService> = {
     topic("EVENT_TEAM", "Hoạt động đội nhóm", /\b(?:hoat dong doi nhom|team building|team event)\b/),
   ] },
   WORKPLACE_SAFETY: { label: "An toàn & an ninh nơi làm việc", team: "An toàn / An ninh cơ sở", preparation: "Ưu tiên an toàn tại chỗ, nêu vị trí nếu có thể làm an toàn. Không chờ phản hồi của ứng dụng để ứng phó nguy hiểm đang xảy ra.", topics: [
-    topic("SAFETY_EMERGENCY", "Nguy hiểm đang xảy ra", /\b(?:hoa hoan|bao chay|chay no|co khoi|boc khoi|boc chay|mui khet|ro ri gas|dien giat|fire at|on fire|smoke (?:at|(?:coming )?from)|(?:printer|device|laptop|computer|battery|charger) is smoking|gas leak|immediate danger)\b/, [], "urgent"),
+    topic("SAFETY_EMERGENCY", "Nguy hiểm đang xảy ra", emergency, [], "urgent"),
     topic("SAFETY_HAZARD", "Nguy cơ mất an toàn", /\b(?:nguy co mat an toan|loi thoat hiem|safety hazard|blocked fire exit)\b/, ["location"]),
     topic("SAFETY_ACCESS", "An ninh tại cơ sở", /\b(?:nguoi la dot nhap|mat an ninh|security at office|unauthorized visitor)\b/, [], "urgent"),
     topic("SAFETY_PROPERTY", "Thất lạc tài sản cá nhân", /\b(?:that lac tai san|mat do ca nhan|lost personal property|lost and found)\b/),
@@ -134,10 +144,10 @@ export function privateCompanyTopic(request: Pick<CanonicalRequest, "intentLabel
 export function classifyCompanySupport(text: string) {
   // Preserve the distinction between "cháy" and "chạy" before folding accents.
   const normalized = normalize(text.normalize("NFC")
-    .replace(/(?<!\p{L})(?:(?:c[oó]|đang|dang)\s+cháy|cháy\s+r(?:ồi|oi))(?!\p{L})/giu, "bốc cháy")
+    .replace(/(?<!\p{L})cháy(?!\p{L})/giu, "blaze")
     .replace(/n['’]t\b/gi, " not"));
   const matches = companyServiceGroups.flatMap(group => companyServices[group].topics
-    .filter(value => [...normalized.matchAll(new RegExp(value.pattern.source, "g"))].some(match => {
+    .flatMap(value => [...normalized.matchAll(new RegExp(value.pattern.source, "g"))].filter(match => {
       const prefix = (normalized.slice(0, match.index).split(/[.;,!?\n]/).at(-1) ?? "")
         .replace(/\b(?:khong biet|chua biet|khong ro|chua ro)\b/g, " ");
       // Missing service/results are support requests, not a denial of the topic.
@@ -145,11 +155,18 @@ export function classifyCompanySupport(text: string) {
       const absenceIsSafe = value.urgent || ["HR_EMPLOYEE_CONCERN", "LEGAL_ETHICS"].includes(value.id);
       const missingService = !absenceIsSafe && /\b(?:(?:khong|chua)\s+(?:nhan(?: duoc)?|thay|tim thay|duoc(?: duyet)?|co)|not received(?: my| the)?|missing|no)\s*$/.test(prefix);
       if (missingService) return true;
+      // "phòng cháy" is prevention, but "văn phòng cháy" reports a location.
+      if (match[0] === "blaze" && /\b(?:(?<!van |can |trong )phong|chong|chua|ngan ngua|nguy co|de|co the)\s*$/.test(prefix)) return false;
       // Danger is only ruled out by a direct denial: "không thở được vì mùi khét" reports it.
-      if (value.urgent) return !/\b(?:khong|chua|no|not|without|never)\b(?:\s+(?:he|con|co|thay|ngui|nghe|phat hien|bi|phai|la|bat ky|dau hieu|nguy co|xay ra|have|see|smell|any|a|an|the|is|there|signs?|of)){0,5}\s*$/.test(prefix);
+      if (value.urgent) return !/\b(?:khong|chua|no|not|without|never)\b(?:\s+(?:he|con|co|mot|dam|dang|boc|bat|bao|thay|ngui|nghe|phat hien|bi|phai|la|bat ky|dau hieu|nguy co|xay ra|have|see|smell|any|a|an|the|is|there|signs?|of)){0,5}\s*$/.test(prefix);
       return !/\b(?:khong|chua|no|not|without)\b(?:\s+\w+){0,3}\s*$/.test(prefix);
-    })).map(value => ({ ...value, group })));
-  const found = matches.find(value => value.urgent) ?? matches.find(value => value.private) ?? matches[0];
+    }).map(match => ({ ...value, group, start: match.index, end: match.index + match[0].length }))));
+  // Keep priority across independent topics. Only a strictly containing match
+  // can displace a generic phrase such as "onboarding" in "vendor onboarding".
+  const found = matches.find(value => value.urgent) ?? matches.find(value => value.private) ??
+    matches.find(candidate => !matches.some(other =>
+      other.start <= candidate.start && candidate.end <= other.end &&
+      (other.start < candidate.start || candidate.end < other.end)));
   if (!found) return null;
   if (!found.urgent && /\b(?:read only|select|write|push)\s+(?:permissions?\s+)?access\b/.test(normalized)) return null;
   // Business vocabulary in the purpose of an infrastructure request must not

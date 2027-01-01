@@ -12,6 +12,21 @@ export function newGuidanceTopic(reply: CanonicalRequest, previousIntent?: strin
     guidanceRules.some(rule => rule.labels.some(label => label === reply.intentLabel));
 }
 
+// Accept a completed outcome from the speaker (including a terse confirmation).
+// A past participle inside a request, wish or third-party report is not enough.
+// Leave room for thanks or an emotional comment before the confirmation.
+function personalConfirmation(text: string, success: RegExpExecArray) {
+  const before = text.slice(0, success.index).trim();
+  // Commas and colons may separate a subject from the reported result.
+  const clause = before.split(/[.;!]|\b(?:but|nhung|however|tuy nhien)\b/).at(-1) ?? "";
+  const subject = clause.replace(/[,\s:]+/g, " ").trim().replace(/^(?:cam on(?: ban)?|thanks|thank you|ok)\b\s*/, "");
+  if (!/^(?:(?:toi|minh|em|da|gio|bay gio|hien tai|cuoi cung|i|we|it|it['’]s|is|was|have|has|been|now|finally|my vpn|vpn|the issue|the problem|this)(?: |$))*$/.test(subject)) return false;
+  // The remainder can confirm the speaker, the affected service, or gratitude.
+  // Other beneficiaries, exceptions, remaining symptoms or requests stay open.
+  const tail = text.slice(success.index + success[0].length).replace(/[.,;!:\s]+/g, " ").trim();
+  return /^(?:(?:roi|nhe|nha|a|vpn|cho toi|cho minh|cam on(?: ban| nhieu)?|it|now|again|perfectly|fine|for me|for us|thanks|thank you|finally)(?: |$))*$/.test(tail);
+}
+
 /** Explicit user intent, independent of a model's emotional-tone prediction. */
 export function explicitFeedbackChoice(text: string): "RESOLVED" | "ADMIN" | null {
   const normalized = normalizedFeedback(text);
@@ -33,7 +48,7 @@ export function explicitFeedbackChoice(text: string): "RESOLVED" | "ADMIN" | nul
     if (!success || !asserted(normalized, pattern)) continue;
     const after = normalized.slice(success.index + success[0].length);
     if (/\b(?:nhung|tuy nhien|bao loi|bi loi|gap loi|lai loi|lai mat ket noi|mat ket noi lai|but|however|not (?:for|on|with) (?:me|my)|fails?|failed|failing|broken|errors?)\b/.test(after)) return null;
-    return "RESOLVED";
+    if (personalConfirmation(normalized, success)) return "RESOLVED";
   }
   return null;
 }
@@ -55,6 +70,11 @@ export function requiresFeedbackAnalysis(request: CanonicalRequest) {
 
 // Terse replies refer to the last answer, not a fresh ticket with missing facts.
 export function isContinuationOnly(text: string) {
+  // An explicit request to finish *this* issue is neither a resolution nor
+  // proof that another attempt failed. Do not consume new tasks or targets.
+  const followup = normalizedFeedback(text).replace(/[.!? ]+$/, "");
+  if (/^(?:(?:i|we) (?:need|want)|(?:please|can you|could you) (?:please )?get) (?:it|this|this issue|this problem) (?:fixed|solved|resolved)(?: today| now| please)?$/.test(followup) ||
+      /^(?:(?:toi|minh|em) )?(?:mong|hy vong|hi vong|muon|can) (?:se )?(?:vao|ket noi|dang nhap) duoc$/.test(followup)) return true;
   return /^(?:(?:toi|minh)\s+)?(?:van\s+)?(?:chua duoc|chua lam duoc|van con vuong|con vuong|tiep tuc|buoc tiep theo(?: la gi)?|xong buoc nay|what next|next step|still stuck|still not working)[.!? ]*$/.test(normalize(text));
 }
 

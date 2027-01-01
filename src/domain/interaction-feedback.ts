@@ -9,7 +9,7 @@ export function observedFeedbackText(text: string): string {
 }
 
 export function normalizedFeedback(text: string) {
-  return normalize(observedFeedbackText(text)).replace(/n['’]t\b/g, " not");
+  return normalize(observedFeedbackText(text)).replace(/\bcan['’]t\b/g, "cannot").replace(/n['’]t\b/g, " not");
 }
 
 // Keep negation local to a transfer request, independently of the security
@@ -26,9 +26,16 @@ export function reportsUnresolvedHelp(text: string): boolean {
   const value = normalizedFeedback(text);
   const unresolved = /\b(?:van|chua|khong).{0,30}(?:duoc|ket noi|hoat dong|hieu|vuong)|\b(?:still (?:stuck|broken|not working)|did not work|does not work|cannot connect|not fixed)\b/;
   const relatesToHelp = /\b(?:da thu|da lam|lam theo|thu theo|huong dan|buoc|luna|ban|tried|followed|your (?:steps|answer)|instructions)\b/;
-  const terseFailure = /^(?:(?:toi|minh)\s+)?(?:van\s+)?(?:chua duoc|chua lam duoc|van con vuong|con vuong|still stuck|still not working)[.!? ]*$/;
+  // Match the whole reply, so another topic or a change request is not swallowed.
+  const report = value.replace(/^b[.)]\s*/, "").replace(/[.!? ]+$/, "");
+  const vietnamese = /^(?:(?:toi|minh|em) )?(?:van )?(?:chua (?:lam )?duoc|con vuong|(?:con )?(?:bi )?loi)$/;
+  const english = /^(?:(?:it|i|we|the issue|the problem) )?(?:(?:am|is|are) )?still (?:stuck|broken|(?:does |is )?not work(?:ing)?|(?:getting|seeing) (?:the |an |the same )?error)$/;
   const negativeResult = /^(?:(?:it|i) )?(?:(?:is|was|has|have|had|could|did|does) )?not (?:been |get it )?(?:fixed|solved|working|work)(?: it)?[.! ]*$/;
-  return negativeResult.test(value) || terseFailure.test(value) || unresolved.test(value) && relatesToHelp.test(value);
+  // A comparison can report another person's success and the sender's failure.
+  const ownResult = report.split(/[,;.!]|\b(?:but|nhung)\b/).at(-1)?.trim() ?? "";
+  const cannotConnect = /^(?:i (?:still )?(?:cannot|can not) (?:connect|log in)|(?:toi|minh|em) (?:van )?(?:khong|chua) (?:the )?(?:vao|ket noi|dang nhap)(?: duoc)?)$/;
+  return negativeResult.test(value) || vietnamese.test(report) || english.test(report) ||
+    cannotConnect.test(ownResult) || unresolved.test(value) && relatesToHelp.test(value);
 }
 
 /** Share local emotion negation with sentiment fallback, independently of the security parser. */

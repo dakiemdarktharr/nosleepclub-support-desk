@@ -17,7 +17,10 @@ export type InformationDraft = { version: number; text: string; source: "openai"
 function diagnosticAlreadySupplied(field: string, text: string) {
   if (field === "os") return /\b(?:windows|macos|mac os|linux|ubuntu|android|ios)\b/.test(text);
   if (field === "errorCode") return /\b(?:ma loi|error(?: code)?)\s*[:#-]?\s*[a-z]*\d+\b|\b(?:timeout|timed out|access denied|connection refused)\b/.test(text);
-  if (field === "startTime") return /\b(?:bat dau|tu luc|since|started)\b.{0,40}(?:\d|sang|chieu|hom qua|hom nay)/.test(text);
+  if (field === "startTime") {
+    const onset = /\b(?:tu|since|bat dau|started|luc)\s+(?:(?:luc|khoang|tu|at|around|this|yesterday|last)\s+)*(?:\d{1,2}(?:[:h]\d{2})?\s*(?:gio|h|am|pm)?\b|sang|trua|chieu|toi nay|hom qua|hom nay|morning|afternoon|evening|night|yesterday)\b/;
+    return onset.test(text);
+  }
   return false;
 }
 

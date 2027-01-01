@@ -3,6 +3,8 @@ import { chooseGuestDepartment, isGuestDepartment, type GuestDepartment } from "
 const key = "vng-guest-department-v1";
 let memory: GuestDepartment | undefined;
 function current(): GuestDepartment | undefined {
+  // A failed write can leave a valid but older department in storage.
+  if (memory) return memory;
   try {
     const saved = window.sessionStorage.getItem(key);
     if (isGuestDepartment(saved)) return saved;
