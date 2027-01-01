@@ -205,6 +205,37 @@ describe("visitors without a reviewer sign-in cannot reach stored data", () => {
 });
 
 describe("sample sandboxes", () => {
+  it("joins parallel guest tickets for the same outage to one incident", async () => {
+    const jar = visitor(), path = "/api/support/requests";
+    const send = async () => data<Row & { incidentId: string }>(await submit(http(jar, path, {
+      ...ticket("x", "Sự cố sập mạng"), requesterMode: "guest", fields: { incidentSite: "DEMO-HQ" },
+    })));
+    const rows = await Promise.all([send(), send()]);
+    expect(rows[0].incidentId).toBeTruthy();
+    expect(rows[1].incidentId).toBe(rows[0].incidentId);
+    for (const row of rows) {
+      const saved = await data<Row & { incidentId: string }>(await detail(http(jar, path), at(row.id)));
+      expect(saved.incidentId).toBe(row.incidentId);
+      expect(saved.events).toEqual(expect.arrayContaining([
+        expect.objectContaining({ action: "INCIDENT_LINKED", explanation: expect.stringContaining(row.incidentId) }),
+      ]));
+    }
+    expect(await data(await incidents(http(jar, "/api/review/incidents"))))
+      .toEqual([expect.objectContaining({ id: rows[0].incidentId, count: 2 })]);
+  });
+
+  it("rejects parallel guest group replies reusing a send ID for different messages", async () => {
+    const jar = visitor(), sendId = randomUUID();
+    const queue = await data<{ items: { group?: { id: string } }[] }>(
+      await list(http(jar, "/api/support/requests?view=grouped")));
+    const { id } = queue.items.find((item) => item.group)!.group!;
+    const path = `/api/review/groups/${id}`;
+    const { membership } = await data<{ membership: string }>(await group(http(jar, path), at(id)));
+    const send = (text: string) => groupReply(http(jar, path, { sendId, membership, text }), at(id));
+    const replies = await Promise.all([send("Message A"), send("Message B")]);
+    expect(replies.map((reply) => reply.status).sort()).toEqual([200, 409]);
+  });
+
   it("returns the stored receipt for both parallel guest submissions", async () => {
     const jar = visitor(), path = "/api/support/requests";
     const body = { ...ticket("x"), requesterMode: "guest", fields: {} };

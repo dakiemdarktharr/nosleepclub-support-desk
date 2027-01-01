@@ -112,7 +112,12 @@ function merge(latest: Entries, changed: Change[]) {
   for (const { name, key, before, after } of changed) {
     const current = latest[name].get(key);
     if (current !== before && current !== after) {
-      // Created twice (seeding, duplicate submit) or rebuilt cache-like data: first writer wins.
+      if (name === "groupReplies" && current && after) {
+        const fingerprint = (reply: string) => decode<{ fingerprint: string }>(reply).fingerprint;
+        if (fingerprint(current) !== fingerprint(after))
+          throw new SupportError("IDEMPOTENCY_CONFLICT", "Mã gửi đã được dùng cho nội dung khác.", 409);
+      }
+      // Concurrent seeding or a repeated reply with identical content: first writer wins.
       if (before === undefined || name === "previews" || name === "groupReplies") continue;
       if (name !== "verifyRuns" || current === undefined || after === undefined)
         throw new SupportError("VERSION_CONFLICT", "Dữ liệu mẫu vừa thay đổi. Tải lại trước khi thao tác.", 409);
@@ -129,6 +134,29 @@ function merge(latest: Entries, changed: Change[]) {
     }
     if (after === undefined) latest[name].delete(key);
     else latest[name].set(key, after);
+  }
+}
+
+// Parallel submissions can each create a new incident before either snapshot is saved.
+// Reconcile only the just-created group and ticket, on each attempt at the versioned write.
+function joinExistingIncident(latest: Entries, created: Change, changed: Change[]) {
+  const incident = changed.find((item) => item.name === "incidents" && item.before === undefined);
+  if (!incident?.after || !created.after) return;
+  const { activeKey } = decode<{ activeKey?: string }>(incident.after);
+  if (!activeKey) return;
+  for (const [id, value] of latest.incidents) {
+    if (id === incident.key) continue;
+    const other = decode<{ activeKey?: string; expiresAt: Date }>(value);
+    if (other.activeKey !== activeKey || +other.expiresAt <= Date.now()) continue;
+    const receipt = decode<SupportRequest>(created.after);
+    if (receipt.incidentId !== incident.key) return;
+    receipt.incidentId = id;
+    for (const event of receipt.events) {
+      if (event.action === "INCIDENT_LINKED") event.explanation = event.explanation.replace(incident.key, id);
+    }
+    latest.requests.set(created.key, encode(receipt));
+    latest.incidents.delete(incident.key);
+    return receipt;
   }
 }
 
@@ -150,6 +178,7 @@ async function save(id: string, client: string, changed: Change[], isSubmission:
     }
     const sizeBefore = row ? row.data.length : 0;
     merge(latest, changed);
+    const linked = created ? joinExistingIncident(latest, created, changed) : undefined;
     const data = serialize(latest);
     if (data.length > maxBytes && data.length > sizeBefore)
       throw new SupportError("SAMPLE_FULL", "Vùng dữ liệu mẫu đã đầy. Thử lại sau 24 giờ.", 429);
@@ -166,18 +195,18 @@ async function save(id: string, client: string, changed: Change[], isSubmission:
     const sandboxes = await collection();
     if (sandboxes) {
       if (row) {
-        if ((await sandboxes.replaceOne({ _id: id, version: row.version }, next)).matchedCount) return;
+        if ((await sandboxes.replaceOne({ _id: id, version: row.version }, next)).matchedCount) return linked;
       } else {
         try {
           await sandboxes.insertOne(next);
-          return;
+          return linked;
         } catch (error) {
           if ((error as { code?: number }).code !== 11000) throw error;
         }
       }
     } else if ((memory().get(id)?.version ?? 0) === (row?.version ?? 0)) {
       memory().set(id, next);
-      return;
+      return linked;
     }
   }
   throw new SupportError("VERSION_CONFLICT", "Dữ liệu mẫu đang cập nhật. Thử lại.", 409);
@@ -196,7 +225,7 @@ export async function withDemoSandbox<T>(
     requestId?: string;
     /** Fills a sandbox that has no records or test runs yet. */
     seed?: (seedKey: string) => Promise<void>;
-    duplicateReceipt?: (winner: SupportRequest) => T;
+    submissionReceipt?: (winner: SupportRequest) => T;
   },
   work: () => Promise<T>,
 ): Promise<T> {
@@ -219,13 +248,13 @@ export async function withDemoSandbox<T>(
     } catch (error) {
       // Keep partial receipts without masking the original failure.
       const changed = changes(base, store);
-      if (changed.length) await save(id, client, changed, !!options.duplicateReceipt).catch(() => undefined);
+      if (changed.length) await save(id, client, changed, !!options.submissionReceipt).catch(() => undefined);
       throw error;
     }
     const changed = changes(base, store);
     if (!changed.length) return result;
-    const winner = await save(id, client, changed, !!options.duplicateReceipt);
-    return winner && options.duplicateReceipt ? options.duplicateReceipt(winner) : result;
+    const receipt = await save(id, client, changed, !!options.submissionReceipt);
+    return receipt && options.submissionReceipt ? options.submissionReceipt(receipt) : result;
   });
 }
 
