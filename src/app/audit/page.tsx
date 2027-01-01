@@ -1,4 +1,5 @@
 "use client";
+import { withStaffScope } from "@/components/data-scope-note";
 import { useT } from "@/lib/i18n";
 import { ContentSkeleton } from "@/components/loading-feedback";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -7,7 +8,7 @@ import { browserApi } from "@/lib/browser-api";
 import { Alert, Button, Card, Input } from "@/components/ui";
 import { AuditTimeline } from "@/components/support-history";
 import { StaffWorkspace } from "@/components/staff-workspace";
-export default function AuditPage() {
+function AuditPage() {
   const t = useT();
   const sequence = useRef(0),
     [events, setEvents] = useState<AuditEvent[]>([]),
@@ -164,3 +165,5 @@ export default function AuditPage() {
     </StaffWorkspace>
   );
 }
+
+export default withStaffScope(AuditPage);

@@ -14,12 +14,19 @@ export function normalizedFeedback(text: string) {
 
 // Keep negation local to a transfer request, independently of the security
 // parser. A later affirmative request can still be acted on.
-const refusal = /\b(?:(?:khong|chua|dung)(?: (?:can|muon|hay))? (?:chuyen|noi chuyen|ket noi|nho)|(?:not|never)(?: (?:want|need)(?: to)?)? (?:transfer|connect|speak|pass))\b[^.,;!?\n]{0,35}?\b(?:nhan vien|nguoi ho tro|admin|it support|human(?: agent)?|agent|support|staff member)\b/g;
+const refusal = /\b(?:(?:khong|chua|dung)(?: (?:can|muon|hay))? (?:chuyen|noi chuyen|tro chuyen|ket noi|nho|(?:(?:duoc|cho (?:toi|minh|em)) )?gap)|(?:not|never)(?: (?:want|need)(?: to)?)? (?:transfer|connect|speak|talk|chat|pass))\b[^.,;!?\n]{0,35}?\b(?:nhan vien|nguoi ho tro|admin|it support|human(?: agent)?|person|agent|support|staff member)\b/g;
 
 export function observedHandoffText(text: string) {
   // "Nhớ" (remember) and "nhờ" (ask) otherwise fold to the same token.
   return normalizedFeedback(text.normalize("NFC").replace(/(?<!\p{L})nhớ(?!\p{L})/giu, "remember"))
     .replace(refusal, " ");
+}
+
+/** Match a direct request at a clause boundary, excluding reports of earlier conversations. */
+export function requestsHumanContact(handoffText: string) {
+  const vi = /^(?:(?:toi|minh|em) )?(?:(?:xin|muon|can|hay|vui long|cho (?:toi|minh|em)) )?(?:duoc )?(?:gap|noi chuyen voi|tro chuyen voi) (?:nhan vien|nguoi ho tro|admin)\b/;
+  const en = /^(?:please )?(?:(?:i|we) (?:want|need|would like) to |(?:can|could|may) (?:i|we) |let (?:me|us) )?(?:speak|talk|chat) (?:with|to) (?:(?:a|an|the|real|live) ){0,2}(?:human|person|agent|support agent|staff member)\b/;
+  return handoffText.split(/[.!?,;:]|\b(?:but|nhung)\b/).some(clause => vi.test(clause.trim()) || en.test(clause.trim()));
 }
 
 export function reportsUnresolvedHelp(text: string): boolean {
@@ -54,5 +61,5 @@ export function expressesFrustration(text: string): boolean {
 
 export function declinesHumanSupport(text: string): boolean {
   const value = normalizedFeedback(text);
-  return Boolean(value.match(refusal)) || /\b(?:khong|chua) (?:can|muon).{0,35}(?:nhan vien|admin|nguoi|chuyen)|\b(?:do not|don't|not) (?:want|need).{0,25}(?:human|agent)|\b(?:dung chuyen|tiep tuc voi luna|stay with luna)\b/.test(value);
+  return Boolean(value.match(refusal)) || /\b(?:khong|chua) (?:can|muon).{0,35}(?:nhan vien|admin|nguoi|chuyen)|\b(?:do not|don't|not) (?:want|need).{0,25}(?:human|person|agent)|\b(?:dung chuyen|tiep tuc voi luna|stay with luna)\b/.test(value);
 }

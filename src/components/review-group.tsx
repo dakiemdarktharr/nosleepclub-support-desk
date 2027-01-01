@@ -1,4 +1,5 @@
 "use client";
+import { withStaffScope } from "@/components/data-scope-note";
 
 import { useT } from "@/lib/i18n";
 import Link from "next/link";
@@ -13,7 +14,7 @@ import { ContentSkeleton } from "./loading-feedback";
 import { StaffWorkspace } from "./staff-workspace";
 
 type SendAttempt = { sendId: string; membership: string; text: string };
-export function ReviewGroup({ id, division, pendingOnly }: { id: string; division?: string; pendingOnly?: boolean }) {
+function ReviewGroupContent({ id, division, pendingOnly }: { id: string; division?: string; pendingOnly?: boolean }) {
   const params = new URLSearchParams();
   if (division) params.set("division", division);
   if (pendingOnly) params.set("status", "pending");
@@ -114,3 +115,5 @@ export function ReviewGroup({ id, division, pendingOnly }: { id: string; divisio
     </main>
   </StaffWorkspace>;
 }
+
+export const ReviewGroup = withStaffScope(ReviewGroupContent);

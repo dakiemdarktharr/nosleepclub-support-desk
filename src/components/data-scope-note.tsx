@@ -1,30 +1,49 @@
 "use client";
 import { usePick, useT } from "@/lib/i18n";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState, type ComponentType } from "react";
+import { ContentSkeleton } from "./loading-feedback";
 import { identityApi } from "./identity-ui";
 import { BrowserApiError } from "@/lib/browser-api";
 
-/** Says whether the staff pages show stored records or this visitor's samples.
- * Display only: the server decides which data every request may touch. */
+type StaffScope = "sample" | "stored";
+const ScopeContext = createContext<StaffScope>("sample");
+
+export function useReviewFilterKey() {
+  return useContext(ScopeContext) === "stored" ? "vng-review-filters-v1:stored" : "vng-review-filters-v1";
+}
+
+// The server authorizes every read. Remount the state owner and its label
+// together so stale rows, drafts and pending responses stay in the old tree.
+export function withStaffScope<Props extends object>(Page: ComponentType<Props>) {
+  return function ScopedPage(props: Props) {
+    const [scope, setScope] = useState<StaffScope>();
+    useEffect(() => {
+      let sequence = 0;
+      const check = async () => {
+        const attempt = ++sequence;
+        try {
+          const session = await identityApi<{ canReviewIds: boolean }>("session");
+          if (attempt === sequence) setScope(session.canReviewIds ? "stored" : "sample");
+        } catch (cause) {
+          if (attempt !== sequence) return;
+          // A lost connection alone cannot change a known scope.
+          const ended = cause instanceof BrowserApiError && cause.code === "AUTHENTICATION_REQUIRED";
+          setScope(known => known && !ended ? known : "sample");
+        }
+      };
+      void check();
+      window.addEventListener("focus", check);
+      return () => { sequence++; window.removeEventListener("focus", check); };
+    }, []);
+    if (!scope) return <ContentSkeleton />;
+    return <ScopeContext.Provider value={scope} key={scope}><Page {...props} /></ScopeContext.Provider>;
+  };
+}
+
 export function DataScopeNote() {
   const t = useT(), pick = usePick();
-  const [scope, setScope] = useState<"sample" | "stored">();
-  useEffect(() => {
-    let active = true;
-    const check = () => void identityApi<{ canReviewIds: boolean }>("session")
-      .then((session) => { if (active) setScope(session.canReviewIds ? "stored" : "sample"); })
-      .catch((cause: unknown) => {
-        // A lost connection says nothing about the session; only the server's answer changes a known scope.
-        const ended = cause instanceof BrowserApiError && cause.code === "AUTHENTICATION_REQUIRED";
-        if (active) setScope((known) => known && !ended ? known : "sample");
-      });
-    check();
-    // The session can end, or start, in another tab while this page stays open.
-    window.addEventListener("focus", check);
-    return () => { active = false; window.removeEventListener("focus", check); };
-  }, []);
-  if (!scope) return null;
+  const scope = useContext(ScopeContext);
   // A div: the rail hides its own paragraphs on narrow screens, and this note must stay.
   return <div className="it-scope-note">
     {scope === "stored" ? t("Đang xem hồ sơ đã lưu bằng phiên quản trị.") :

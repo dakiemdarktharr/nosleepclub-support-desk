@@ -76,10 +76,14 @@ export async function continueConversation(id: string, value: unknown) {
     );
   const safe = prepareInput({
     ...current.input,
+    // A typed follow-up carries identity, but makes no new form selections.
+    mode: "freeform",
+    serviceGroup: "OTHER",
+    requestKind: undefined,
     previewId: undefined,
     // Keep context for safe chat, but never let an earlier negation cancel
     // an independently detected risk or operational request in the new turn.
-    rawText: current.canonical?.conversation && !risky
+    rawText: current.canonical?.conversation && !risky && !newTopic
       ? `${current.input.rawText.slice(-3900)} ${input.question}`
       : input.question,
     fields: employeeIdentityOnly(current.input.fields),

@@ -1,4 +1,5 @@
 "use client";
+import { useReviewFilterKey, withStaffScope } from "@/components/data-scope-note";
 import { mergeTrackedRequest } from "@/domain/tracking-state";
 import { useT } from "@/lib/i18n";
 import { ExchangeBoard } from "./exchange/exchange-board";
@@ -33,8 +34,9 @@ import { StaffWorkspace } from "@/components/staff-workspace";
 import type { SupportQueueItem } from "@/domain/request-groups";
 import { supportDivisions, divisionLabels, type SupportDivision } from "@/domain/support-divisions";
 
-export function ReviewConsole({ requestId, initialVerifyRunId }: { requestId?: string; initialVerifyRunId?: string }) {
+function ReviewConsoleContent({ requestId, initialVerifyRunId }: { requestId?: string; initialVerifyRunId?: string }) {
   const t = useT();
+  const filterKey = useReviewFilterKey();
   const sequence = useRef(0);
   const detailSequence = useRef(0);
   const employeeSuggestionSequence = useRef(0);
@@ -71,7 +73,7 @@ export function ReviewConsole({ requestId, initialVerifyRunId }: { requestId?: s
   }
   useEffect(() => {
     try {
-      const saved: unknown = JSON.parse(sessionStorage.getItem("vng-review-filters-v1") || "null");
+      const saved: unknown = JSON.parse(sessionStorage.getItem(filterKey) || "null");
       if (!initialVerifyRunId && saved && typeof saved === "object") {
         if ("division" in saved && supportDivisions.includes(saved.division as SupportDivision)) setDivision(saved.division as SupportDivision);
         if ("filter" in saved && typeof saved.filter === "string" && ["pending", "knowledge", "all", "auto"].includes(saved.filter)) setFilter(saved.filter);
@@ -83,12 +85,12 @@ export function ReviewConsole({ requestId, initialVerifyRunId }: { requestId?: s
     } catch { /* Storage may be disabled; filtering still works in memory. */ }
     setFiltersReady(true);
     if (initialVerifyRunId) setOrigin("verify");
-  }, [initialVerifyRunId]);
+  }, [initialVerifyRunId, filterKey]);
   useEffect(() => {
     if (!filtersReady || requestId) return;
-    try { sessionStorage.setItem("vng-review-filters-v1", JSON.stringify({ division, filter, origin, queue, search, employeeId })); }
+    try { sessionStorage.setItem(filterKey, JSON.stringify({ division, filter, origin, queue, search, employeeId })); }
     catch { /* Do not block the queue when session storage is unavailable. */ }
-  }, [division, filter, origin, queue, search, employeeId, filtersReady, requestId]);
+  }, [division, filter, origin, queue, search, employeeId, filtersReady, requestId, filterKey]);
   function clearFilters() {
     setSearch(""); setEmployeeId(""); setFilter("all"); setOrigin("all"); setQueue("all");
     setVerifyRunId(undefined);
@@ -547,3 +549,5 @@ export function ReviewConsole({ requestId, initialVerifyRunId }: { requestId?: s
     </StaffWorkspace>
   );
 }
+
+export const ReviewConsole = withStaffScope(ReviewConsoleContent);

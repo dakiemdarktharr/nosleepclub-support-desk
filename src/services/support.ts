@@ -1,3 +1,4 @@
+import { observedHandoffText, requestsHumanContact } from "@/domain/interaction-feedback";
 import { joinIncident } from "@/lib/support-incidents";
 import { sharedFaqAnswer } from "@/lib/shared-faq-cache";
 import { readGuidanceAnswer, withGuidanceAnswerCache } from "@/lib/guidance-answer-cache";
@@ -181,6 +182,12 @@ export async function analyze(
     ),
   };
   const baseline = measureSupportSync("extraction", () => extractIntake(analysisInput, markers));
+  // Feedback handles direct requests separately. At intake, route them through
+  // policy and leave independently detected risks in control.
+  if (!baseline.riskSignals.length && !baseline.subrequests.some(part => part.riskSignals.length) &&
+      requestsHumanContact(observedHandoffText(analysisInput.rawText))) {
+    baseline.riskSignals.push("USER_HANDOFF");
+  }
   const mockRouting = (process.env.AI_PROVIDER || "mock") === "mock";
   const intentModelSkipped = baseline.riskSignals.length > 0 ||
     baseline.subrequests.length > 1 ||

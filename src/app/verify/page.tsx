@@ -1,4 +1,5 @@
 "use client";
+import { useReviewFilterKey, withStaffScope } from "@/components/data-scope-note";
 import { useT } from "@/lib/i18n";
 import type { VerifyRun } from "@/domain/verification";
 import Link from "next/link";
@@ -18,8 +19,9 @@ import { cachePackId, cachePackName, cacheVerificationCases } from "@/domain/cac
 import { CacheGroupResults } from "@/components/cache-group-results";
 import { divisionLabels } from "@/domain/support-divisions";
 
-export default function VerifyPage() {
+function VerifyPage() {
   const t = useT();
+  const filterKey = useReviewFilterKey();
   const router = useRouter();
   const [pack, setPack] = useState("de-a-v3"),
     [running, setRunning] = useState(false);
@@ -57,7 +59,7 @@ export default function VerifyPage() {
   const cacheRun = currentRun?.pack === cachePackId ? currentRun : null;
   function exposeQueue() {
     try {
-      sessionStorage.setItem("vng-review-filters-v1", JSON.stringify({ filter: "all", origin: "all", queue: "all", search: "", employeeId: "" }));
+      sessionStorage.setItem(filterKey, JSON.stringify({ filter: "all", origin: "all", queue: "all", search: "", employeeId: "" }));
     } catch { /* The queue link also sets its own filters when storage is unavailable. */ }
   }
   async function openCacheRequests() {
@@ -457,3 +459,5 @@ export default function VerifyPage() {
     </StaffWorkspace>
   );
 }
+
+export default withStaffScope(VerifyPage);

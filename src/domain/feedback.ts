@@ -1,7 +1,7 @@
 import { asserted, normalize } from "./text";
 import { guidanceRules } from "./policy-source";
 import type { CanonicalRequest } from "./contracts";
-import { normalizedFeedback, observedFeedbackText, observedHandoffText } from "./interaction-feedback";
+import { normalizedFeedback, observedFeedbackText, observedHandoffText, requestsHumanContact } from "./interaction-feedback";
 
 export type FeedbackSentiment = "positive" | "neutral" | "negative";
 
@@ -31,7 +31,7 @@ function personalConfirmation(text: string, success: RegExpExecArray) {
 export function explicitFeedbackChoice(text: string): "RESOLVED" | "ADMIN" | null {
   const normalized = normalizedFeedback(text);
   const handoffText = observedHandoffText(text);
-  if (asserted(handoffText, /(?:chuyen|noi|ket noi|nho|transfer|connect).{0,35}\b(?:nhan vien|nguoi ho tro|admin|it support|human|agent|support|staff member)\b|need a human|speak to support/))
+  if (requestsHumanContact(handoffText) || asserted(handoffText, /(?:chuyen|noi|ket noi|nho|transfer|connect).{0,35}\b(?:nhan vien|nguoi ho tro|admin|it support|human|agent|support|staff member)\b|need a human|speak to support/))
     return "ADMIN";
   // Questions, reported/conditional statements and unresolved clauses do not
   // confirm completion. A frustrated user may still explicitly report success.
