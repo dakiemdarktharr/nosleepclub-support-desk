@@ -132,8 +132,11 @@ export function RequestDetail({ id }: { id: string }) {
     !["RECEIVED", "PROCESSING", "COMPLETED", "STOPPED", "REJECTED"].includes(
       request.status,
     );
-  // A follow-up can replace a guide with a decision that has no new assistance.
-  const latest = request?.status === "AUTO_APPROVED" ? request.assistance.at(-1) : undefined;
+  // A handoff keeps the current guide visible. A new conversation decision
+  // without assistance leaves the previous answer in history instead.
+  const handedOff = request?.status === "ESCALATED" &&
+    request.events.findLast(event => event.beforeStatus !== event.afterStatus)?.action === "HANDOFF";
+  const latest = request && (request.status === "AUTO_APPROVED" || handedOff) ? request.assistance.at(-1) : undefined;
   // A newer guide may have fewer steps than the one the choice was made on.
   const chosenStep = latest && step < latest.stepByStepInstructions.length ? step : 0;
   const canGuide = request?.status === "AUTO_APPROVED" && !!latest;
@@ -204,7 +207,7 @@ export function RequestDetail({ id }: { id: string }) {
             {active &&
               request.decision &&
               request.canonical &&
-              !latest && (
+              !(latest && request.status === "AUTO_APPROVED") && (
                 <SupportResult
                   decision={request.decision}
                   canonical={request.canonical}
