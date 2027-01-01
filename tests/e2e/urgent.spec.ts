@@ -27,6 +27,6 @@ test("a new urgent decision replaces the greeting and keeps it in history", asyn
   await expect(page.getByLabel("Hỏi tiếp", { exact: true })).toHaveCount(0);
   await expect.soft(page.locator(".thread")).toContainText(urgent);
   await expect.soft(answer).not.toBeVisible();
-  await page.locator(".history summary").click();
-  await expect(page.locator(".history").getByRole("article")).toBeVisible();
+  await page.locator('[data-guide="sender-history"]').click();
+  await expect(page.locator(".history").getByRole("article", { name: "Câu trả lời của trợ lý" })).toBeVisible();
 });
