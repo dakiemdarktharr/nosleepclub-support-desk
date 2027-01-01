@@ -454,7 +454,7 @@ export function ReviewConsole({ requestId, initialVerifyRunId }: { requestId?: s
                   {visibleRequests.map((request, index) => (
                     <li key={request.id}>
                       <Link
-                        href={request.group ? `/review?groupId=${request.group.id}` : `/review?requestId=${request.id}`}
+                        href={request.group ? `/review?groupId=${request.group.id}&division=${division}${filter === "pending" ? "&status=pending" : ""}` : `/review?requestId=${request.id}`}
                         className="it-request-row"
                         data-guide={index === 0 ? "reviewer-list" : undefined}
                       >

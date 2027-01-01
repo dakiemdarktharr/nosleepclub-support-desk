@@ -13,7 +13,11 @@ import { ContentSkeleton } from "./loading-feedback";
 import { StaffWorkspace } from "./staff-workspace";
 
 type SendAttempt = { sendId: string; membership: string; text: string };
-export function ReviewGroup({ id }: { id: string }) {
+export function ReviewGroup({ id, division, pendingOnly }: { id: string; division?: string; pendingOnly?: boolean }) {
+  const params = new URLSearchParams();
+  if (division) params.set("division", division);
+  if (pendingOnly) params.set("status", "pending");
+  const endpoint = `/api/review/groups/${id}` + (params.size ? `?${params}` : "");
   const t = useT();
   const [group, setGroup] = useState<RequestGroupDetail | null>(null);
   const [text, setText] = useState("");
@@ -27,7 +31,7 @@ export function ReviewGroup({ id }: { id: string }) {
     const current = ++sequence.current;
     setLoading(true);
     try {
-      const result = await browserApi<RequestGroupDetail>(`/api/review/groups/${id}`);
+      const result = await browserApi<RequestGroupDetail>(endpoint);
       if (current === sequence.current) setGroup(result);
     } catch (cause) {
       if (current === sequence.current) {
@@ -35,7 +39,7 @@ export function ReviewGroup({ id }: { id: string }) {
         setError(cause instanceof Error ? cause.message : "Không thể tải nhóm yêu cầu.");
       }
     } finally { if (current === sequence.current) setLoading(false); }
-  }, [id]);
+  }, [endpoint]);
   useEffect(() => {
     void reload();
     const currentSequence = sequence;
@@ -49,7 +53,7 @@ export function ReviewGroup({ id }: { id: string }) {
     attempt.current = body;
     setPending(true); setError(""); setSent(null);
     try {
-      const receipt = await browserApi<{ id: string; recipientCount: number }>(`/api/review/groups/${id}`, body);
+      const receipt = await browserApi<{ id: string; recipientCount: number }>(endpoint, body);
       attempt.current = null;
       setText(""); setSent(receipt.recipientCount);
       await reload();

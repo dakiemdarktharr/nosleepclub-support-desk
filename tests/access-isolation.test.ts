@@ -19,6 +19,9 @@ import { GET as metrics } from "@/app/api/support/metrics/route";
 import { GET as runs, POST as createRun } from "@/app/api/support/verify-runs/route";
 import { GET as run } from "@/app/api/support/verify-runs/[id]/route";
 import { POST as runCase } from "@/app/api/support/verify-runs/[id]/cases/route";
+import { verifyDispatcher } from "@/lib/verify-dispatch";
+import { verifyPersistence } from "@/lib/support-verify";
+import type { SupportRequest } from "@/domain/contracts";
 import { accountHeader } from "@/lib/browser-api";
 import { POST as preview } from "@/app/api/support/preview/route";
 import { startIdentityLogin, requireIdentitySession, identityCookie } from "@/lib/identity-auth";
@@ -205,6 +208,14 @@ describe("visitors without a reviewer sign-in cannot reach stored data", () => {
 });
 
 describe("sample sandboxes", () => {
+  it.each(["alphanv", "itadmin"])("uses the reviewer's data scope for ad hoc Verify input by %s", async (employee) => {
+    const jar = await signedIn(employee);
+    const request = http(jar, "/api/support/requests", ticket(employee, "VPN không kết nối"), { "x-support-judge": "1" });
+    const row = await data<SupportRequest>(await submit(request));
+    expect.soft(Boolean(await getSupportRequest(row.id))).toBe(employee === "itadmin");
+    expect((await verifyPersistence(row, verifyDispatcher(request))).pass).toBe(true);
+  });
+
   it("joins parallel guest tickets for the same outage to one incident", async () => {
     const jar = visitor(), path = "/api/support/requests";
     const send = async () => data<Row & { incidentId: string }>(await submit(http(jar, path, {

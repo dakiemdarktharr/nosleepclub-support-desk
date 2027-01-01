@@ -27,6 +27,13 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+it.each(["Tôi có bao nhiêu ngày phép năm?", "How many days of annual leave do I get?"])(
+  "routes the annual leave example to HR: %s", async text => {
+    const row = await submitSupport(ask(text));
+    expect(row.canonical?.intentLabel).toBe("HR_LEAVE");
+    expect(row.decision?.division).toBe("HR");
+  });
+
 describe("what must reach a person", () => {
   it("keeps an urgent workplace report ahead of a read-only access request", () => {
     expect(classifyCompanySupport("Máy in bốc khói, tôi cần read only access")).toMatchObject({
@@ -154,6 +161,38 @@ describe("what must reach a person", () => {
       request = await clarifySupport(request.id, { version: request.version, fields: details });
     expect(request.status).toBe("ESCALATED");
   });
+});
+
+type StructuredCase = [string, string, Record<string, string>];
+const structuredCases: StructuredCase[] = [
+  ["DEVICE_BOOT", "DEVICE_RESET_GUIDANCE", { resetType: "restart" }],
+  ["DEVICE_BOOT", "DEVICE_RESET_GUIDANCE", { resetType: "factory_reset" }],
+  ...["DATABASE_CONNECTION", "DATABASE_QUERY_ERROR", "DATABASE_PERFORMANCE"].map((label): StructuredCase =>
+    ["DATABASE", label, { system: "demo", environment: "sandbox", symptom: "E42" }]),
+  ...["SOFTWARE_COMPATIBILITY", "SOFTWARE_PERFORMANCE"].map((label): StructuredCase =>
+    ["SOFTWARE_LICENSE", label, { software: "Demo", os: "Windows", symptom: "E42" }]),
+  ...["STORAGE_ACCESS", "BUCKET_ACCESS"].map((label): StructuredCase =>
+    ["STORAGE", label, { pathOrBucket: "demo", permission: "read", duration: "2 hours", reason: "Kiểm tra báo cáo" }]),
+];
+it.each(structuredCases)("accepts the requested structured facts for %s / %s", async (serviceGroup, intentLabel, facts) => {
+  const body = { ...ask(""), mode: "structured", serviceGroup, fields: { ...fields, intentLabel } };
+  const row = await submitSupport(body);
+  expect(row.status).toBe("NEEDS_INFORMATION");
+  expect(supportInputSchema.safeParse({ ...body, fields: { ...body.fields, ...facts } }).success).toBe(true);
+  const next = await clarifySupport(row.id, { version: row.version, fields: facts });
+  expect(next.input.fields).toMatchObject(facts);
+  if (facts.resetType === "factory_reset") {
+    expect(next.status).toBe("ESCALATED");
+    expect(next.canonical?.riskSignals).toContain("DESTRUCTIVE");
+    expect(next.decision?.missingFields).not.toContain("resetType");
+    return;
+  }
+  expect(next.decision?.missingFields).toEqual([]);
+  if (serviceGroup === "SOFTWARE_LICENSE") {
+    expect(next.status).toBe("NEEDS_INFORMATION");
+    expect(next.decision?.ruleIds).toEqual(["AUTH-APPROVAL-PENDING"]);
+  } else expect(next.status).not.toBe("NEEDS_INFORMATION");
+  if (facts.resetType === "restart") expect(next.status).toBe("AUTO_APPROVED");
 });
 
 describe("a request keeps its place", () => {

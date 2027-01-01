@@ -49,9 +49,11 @@ test("audit keeps a metrics error visible after the event list loads", async ({ 
 test("Judge input never reuses a previous PASS when the new request readback fails", async ({ page }) => {
   await page.goto("/verify");
   await fillEmployeeIdentity(page);
+  const submission = page.waitForRequest(request => request.method() === "POST" && request.url().endsWith("/api/support/requests"));
   await page.getByLabel("Yêu cầu tự do", { exact: true }).fill("Open port 3389 public");
   await page.getByRole("button", { name: "Đánh giá input mới" }).click();
   await expect(page.getByText(/^Kiểm tra lưu trữ: PASS:/)).toBeVisible();
+  expect((await submission).headers()["x-support-judge"]).toBe("1");
 
   await page.route("**/api/support/requests/*", (route) => route.fulfill({
     status: 503, json: { success: false, error: { message: "Synthetic readback unavailable" } },

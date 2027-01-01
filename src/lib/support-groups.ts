@@ -112,9 +112,16 @@ export async function sharedRepliesForRequest(id: string): Promise<SharedReply[]
   return rows.map(row => ({ id: row._id, timestamp: row.timestamp, text: row.text }))
     .sort((a, b) => a.timestamp.localeCompare(b.timestamp) || a.id.localeCompare(b.id));
 }
-export async function getRequestGroup(id: string): Promise<RequestGroupDetail> {
+// Group keys include both division and status. Reuse the queue's candidate scope
+// without filtering individual members by the reviewer's search or employee ID.
+type GroupScope = Pick<SupportQuery, "division" | "status">;
+async function findGroup(id: string, scope?: GroupScope) {
+  const statuses = scope?.status === "pending" ? pendingStatuses : groupableStatuses;
+  return groupsFor(await candidates(statuses, scope?.division)).get(id);
+}
+export async function getRequestGroup(id: string, scope?: GroupScope): Promise<RequestGroupDetail> {
   groupIdSchema.parse(id);
-  const group = groupsFor(await candidates(groupableStatuses)).get(id);
+  const group = await findGroup(id, scope);
   if (!group) throw new SupportError("GROUP_NOT_FOUND", "Nhóm không còn yêu cầu đang mở.", 404);
   return {
     id, title: `${group.members.length} yêu cầu về ${group.topic}`, membership: membership(group),
@@ -126,7 +133,7 @@ const sendSchema = z.object({
   sendId: z.string().uuid(), membership: z.string().regex(/^[a-f0-9]{64}$/),
   text: z.string().trim().min(1).max(REVIEW_MESSAGE_MAX_LENGTH),
 }).strict();
-export async function sendGroupReply(id: string, value: unknown, actor: string) {
+export async function sendGroupReply(id: string, value: unknown, actor: string, scope?: GroupScope) {
   groupIdSchema.parse(id);
   const input = sendSchema.parse(value);
   const safe = redact(input.text);
@@ -139,7 +146,7 @@ export async function sendGroupReply(id: string, value: unknown, actor: string) 
   };
   const prior = collection ? await collection.findOne({ _id: input.sendId }) : memory().get(input.sendId);
   if (prior) return receipt(prior);
-  const group = groupsFor(await candidates(groupableStatuses)).get(id);
+  const group = await findGroup(id, scope);
   if (!group || membership(group) !== input.membership)
     throw new SupportError("GROUP_CHANGED", "Nhóm đã thay đổi. Tải lại danh sách trước khi gửi.", 409);
   const row: ReplyRecord = {

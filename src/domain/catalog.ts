@@ -22,7 +22,7 @@ export const catalog: Record<ServiceGroup, Service> = {
       "DEVICE_SHUTDOWN_GUIDANCE DEVICE_RESTART_GUIDANCE DEVICE_RESET_GUIDANCE DEVICE_FACTORY_RESET DEVICE_WONT_BOOT DEVICE_FREEZE DEVICE_SLOW DEVICE_CRASH DEVICE_UPDATE_DRIVER DEVICE_BATTERY DEVICE_DISPLAY DEVICE_AUDIO DEVICE_CAMERA DEVICE_PRINTER DEVICE_LOST_STOLEN DEVICE_REPLACEMENT DEVICE_WIPE",
     ),
     fields: words(
-      "deviceType ownership symptom requestedAction deviceId location urgency dataLossRisk backup",
+      "deviceType ownership symptom resetType requestedAction deviceId location urgency dataLossRisk backup",
     ),
   },
   ACCOUNT_ACCESS: {
@@ -42,7 +42,7 @@ export const catalog: Record<ServiceGroup, Service> = {
       "DATABASE_CONNECTION DATABASE_READ_ACCESS DATABASE_WRITE_ACCESS DATABASE_QUERY_HELP DATABASE_QUERY_ERROR DATABASE_PERFORMANCE DATABASE_PROVISION DATABASE_SCHEMA_CHANGE DATABASE_DATA_CORRECTION DATABASE_EXPORT DATABASE_IMPORT DATABASE_BACKUP DATABASE_RESTORE DATABASE_MIGRATION DATABASE_PRODUCTION_INCIDENT",
     ),
     fields: words(
-      "databaseType system resourceScope environment cpu ram disk operation permission dataSensitivity dataVolume destination duration rollbackPlan approvalReference reason",
+      "databaseType system symptom resourceScope environment cpu ram disk operation permission dataSensitivity dataVolume destination duration rollbackPlan approvalReference reason",
     ),
   },
   NETWORK_VPN: {
@@ -62,7 +62,7 @@ export const catalog: Record<ServiceGroup, Service> = {
       "SOFTWARE_INSTALL SOFTWARE_UPDATE SOFTWARE_UNINSTALL SOFTWARE_CRASH SOFTWARE_COMPATIBILITY SOFTWARE_PERFORMANCE LICENSE_ACTIVATION LICENSE_REQUEST APPROVED_CATALOG_LOOKUP BROWSER_EXTENSION UNSIGNED_SOFTWARE UNAPPROVED_SOFTWARE DEVELOPER_TOOL_SETUP",
     ),
     fields: words(
-      "software version os requestedAction approvedCatalogStatus installationSource licenseDuration licenseType businessPurpose approvalReference",
+      "software version os symptom requestedAction approvedCatalogStatus installationSource licenseDuration licenseType businessPurpose approvalReference",
     ),
   },
   CLOUD_GPU: {
@@ -112,7 +112,7 @@ export const catalog: Record<ServiceGroup, Service> = {
       "STORAGE_ACCESS STORAGE_QUOTA FILE_SHARE BUCKET_ACCESS BACKUP_REQUEST BACKUP_FAILURE RESTORE_REQUEST DATA_RECOVERY DATA_DELETE DATA_RETENTION DATA_EXPORT ARCHIVE_REQUEST",
     ),
     fields: words(
-      "storageType pathOrBucket operation dataSensitivity destination retention productionData approvalReference",
+      "storageType pathOrBucket permission duration reason operation dataSensitivity destination retention productionData approvalReference",
     ),
   },
   SECURITY: {

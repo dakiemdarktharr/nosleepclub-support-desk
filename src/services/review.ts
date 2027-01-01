@@ -357,7 +357,7 @@ export async function feedbackSupport(
         sourceRequestId: request.id,
         serviceGroup: request.canonical.serviceGroup,
         intentLabel: request.canonical.intentLabel,
-        symptom: redact(request.originalQuestion || request.input.rawText).text,
+        symptom: redact(request.input.rawText).text,
         answerSummary: safeAnswer,
         steps: answer.stepByStepInstructions.map((step) => redact(step).text),
         employeeFeedback:

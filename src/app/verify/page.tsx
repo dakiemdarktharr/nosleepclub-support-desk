@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { supportVerifyCases, verifyPersistence, judgePackIds } from "@/lib/support-verify";
 import { Alert, Button, Card, Textarea } from "@/components/ui";
-import { browserApi } from "@/lib/browser-api";
+import { browserApi, judgeHeader } from "@/lib/browser-api";
 import type { SupportRequest } from "@/domain/contracts";
 import { SupportResult } from "@/components/support-result";
 import { EmployeeIdentityFields } from "@/components/employee-identity-fields";
@@ -192,7 +192,7 @@ export default function VerifyPage() {
         fields: identity,
         confirmed: true,
         idempotencyKey: judgeAttempt.current.key,
-      });
+      }, { [judgeHeader]: "1" });
       setJudged(row);
       setReadback("Đang kiểm tra…");
       try {

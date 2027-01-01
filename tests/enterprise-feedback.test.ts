@@ -48,6 +48,25 @@ it.each([
 ])("does not close or hand off ambiguous/negated feedback: %s", (text) => {
   expect(classifyPostAnswerFeedback(text)).toBe("neutral");
 });
+it.each([
+  "Đã vào được nhưng VPN lại báo lỗi.",
+  'Ví dụ: "Đã làm được".',
+  "It works on my phone but fails on my laptop.",
+])("keeps unresolved or example replies open: %s", async (question) => {
+  const row = await submitSupport(input("VPN không kết nối"));
+  const next = await continueConversation(row.id, { version: row.version, question });
+  expect(next.status).not.toBe("COMPLETED");
+  expect(next.knowledgeCandidate).toBeUndefined();
+});
+
+it("pairs the latest symptom with its own answer after a topic change", async () => {
+  const row = await submitSupport(input("VPN không kết nối"));
+  const changed = await continueConversation(row.id, { version: row.version, question: "Máy in offline" });
+  const done = await continueConversation(row.id, { version: changed.version, question: "Đã làm được" });
+  expect(done.originalQuestion).toBe("VPN không kết nối");
+  expect(done.knowledgeCandidate).toMatchObject({ intentLabel: "DEVICE_PRINTER", symptom: "Máy in offline" });
+});
+
 it("unresolved login feedback stays open without publishing a knowledge candidate", async () => {
   const row = await submitSupport(input("tôi không vào acc youtube được"));
   const next = await continueConversation(row.id, { version: row.version, question: "tôi không vào được" });

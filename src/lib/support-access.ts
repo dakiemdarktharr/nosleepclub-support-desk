@@ -4,7 +4,7 @@ import { withDemoSandbox } from "./demo-sandbox";
 import { requireIdentitySession, sessionToken } from "./identity-auth";
 import { intakeSession } from "./intake-session";
 import { clientKey } from "./client-key";
-import { accountHeader } from "./browser-api";
+import { accountHeader, judgeHeader } from "./browser-api";
 import { getSupportRequest, SupportError } from "./support-repository";
 import { seedDemoRequests } from "@/services/demo-seed";
 
@@ -64,7 +64,9 @@ export async function asIntake<T>(
   const guest = value.requesterMode === "guest";
   if (!guest) requireSessionShownOnPage(request);
   const viewer: Viewer = guest ? { tier: "anonymous" } : await sessionViewer(request, intakeSession);
-  if (viewer.tier === "reviewer" || (viewer.tier === "employee" && !value.verifyRunId))
+  // This marker can only narrow an employee's scope. It never grants reviewer access or fixture privileges.
+  const verifying = value.verifyRunId || request.headers.get(judgeHeader) === "1";
+  if (viewer.tier === "reviewer" || (viewer.tier === "employee" && !verifying))
     return withDataScope(liveScope(request, viewer.tier), work);
   return withDemoSandbox(request, { submissionReceipt }, work);
 }

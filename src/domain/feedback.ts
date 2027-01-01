@@ -6,7 +6,7 @@ export type FeedbackSentiment = "positive" | "neutral" | "negative";
 
 /** Explicit user intent, independent of a model's emotional-tone prediction. */
 export function explicitFeedbackChoice(text: string): "RESOLVED" | "ADMIN" | null {
-  const normalized = normalize(text);
+  const normalized = normalize(observedFeedbackText(text));
   // Vietnamese "nhờ" (ask) and "nhớ" (remember) collapse to the same accentless
   // token. A reported memory must not become a new request for a human.
   const handoffText = normalize(text.normalize("NFC").replace(/(?<!\p{L})nhớ(?!\p{L})/giu, "remember"));
@@ -21,7 +21,15 @@ export function explicitFeedbackChoice(text: string): "RESOLVED" | "ADMIN" | nul
     );
   if (recurringFailure || /[?？]|\b(?:neu|if|khi nao|when|ban noi|you said|van loi|van con|van vuong|chua|still|next step|buoc tiep theo)\b|\bkhong.{0,25}(?:duoc|ket noi|hoat dong)|\b(?:not|never).{0,20}(?:fixed|solved|work)/.test(unresolved))
     return null;
-  return resolvedPatterns.some((pattern) => asserted(normalized, pattern)) ? "RESOLVED" : null;
+  // An apparent success followed by a qualification is not a confirmation.
+  for (const pattern of resolvedPatterns) {
+    const success = pattern.exec(normalized);
+    if (!success || !asserted(normalized, pattern)) continue;
+    const after = normalized.slice(success.index + success[0].length);
+    if (/\b(?:nhung|tuy nhien|bao loi|bi loi|gap loi|lai loi|but|however|fails?|failed|failing|broken|errors?)\b/.test(after)) return null;
+    return "RESOLVED";
+  }
+  return null;
 }
 
 /** Only whole courtesy/affect statements; never swallow a new task or question. */

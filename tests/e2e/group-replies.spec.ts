@@ -23,7 +23,9 @@ test("admin opens seven grouped requests and sends a reply to every tracker, wit
   await page.getByLabel("Nguồn yêu cầu").selectOption("support");
   const row = page.locator(".it-request-row").filter({ hasText: "7 yêu cầu về máy in offline" });
   await expect(row).toHaveCount(1);
+  const detail = page.waitForRequest(request => request.url().includes("/api/review/groups/"));
   await row.click();
+  expect(new URL((await detail).url()).searchParams.get("division")).toBe("IT");
   await expect(page.getByRole("heading", { name: "7 yêu cầu về máy in offline", exact: true })).toBeVisible();
   const members = page.getByRole("region", { name: "Yêu cầu trong nhóm" });
   await expect(members.getByRole("link")).toHaveCount(7);
@@ -40,6 +42,7 @@ test("admin opens seven grouped requests and sends a reply to every tracker, wit
   // reuse the send ID and never deliver a second copy to any member.
   await page.route("**/api/review/groups/*", async route => {
     if (route.request().method() !== "POST") return route.continue();
+    expect(new URL(route.request().url()).searchParams.get("division")).toBe("IT");
     const response = await route.fetch();
     expect(response.ok()).toBe(true);
     await route.abort("failed");

@@ -8,6 +8,11 @@ const window = { current: 0.8, version: 1, from: "2026-09-01T00:00:00Z", to: "20
 function data() {
   return { datasetId: "synthetic-development", split: "development", evidence: "synthetic", policyVersion: "test-policy", sourceRevision: "a".repeat(40), developmentCaseIds: [], rows: Array.from({ length: 30 }, (_, i) => ({ caseId: `test-${i}`, expectedAction: i < 10 ? "ESCALATE" : "AUTO_APPROVE", actualAction: "AUTO_APPROVE", observedAt: "2026-09-20T00:00:00Z", review: { reviewerId: "synthetic-reviewer", labelledBeforeRun: true } })) };
 }
+it("preserves threshold precision when retaining or adjusting a reviewed setting", () => {
+  const config = { ...window, current: 0.804 };
+  expect.soft(proposeThreshold({ ...data(), rows: [] }, config).proposedThreshold).toBe(0.804);
+  expect.soft(proposeThreshold(data(), config).proposedThreshold).toBe(0.824);
+});
 it("proposes a bounded conservative change with audit/rollback, never activates", () => {
   expect(proposeThreshold(data(), window)).toMatchObject({ active: false, status: "PROPOSED_NOT_ACTIVE", proposedThreshold: 0.82, previousVersion: 1, proposedVersion: 2, ownerApproval: "REQUIRED_NOT_RECORDED", rollback: { threshold: 0.8, version: 1 } });
   expect(proposeThreshold(data(), { ...window, current: 0.95 }).proposedThreshold).toBe(0.95);

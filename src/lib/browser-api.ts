@@ -4,6 +4,8 @@ export class BrowserApiError extends Error {
 
 /** Sent by a page that shows a signed-in ID, so the server can tell "session ended" from "never signed in". */
 export const accountHeader = "x-support-account";
+// Ad hoc Verify submissions use the same scope as the review queue.
+export const judgeHeader = "x-support-judge";
 
 export async function browserApi<T>(path: string, body?: unknown, headers?: Record<string, string>): Promise<T> {
   // Bound both headers and response-body reads. A timeout is an unknown outcome,

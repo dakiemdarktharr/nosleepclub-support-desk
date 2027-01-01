@@ -18,7 +18,7 @@ const topic = (id: string, label: string, pattern: RegExp, required: string[] = 
 export const companyServices: Record<CompanyServiceGroup, CompanyService> = {
   PEOPLE_HR: { label: "Nhân sự", team: "Nhân sự", preparation: "Chuẩn bị loại thủ tục, mốc thời gian và điều muốn được hỗ trợ; không gửi hồ sơ cá nhân hoặc thông tin sức khỏe vào kênh chung.", topics: [
     topic("HR_EMPLOYEE_CONCERN", "Phản ánh quan hệ lao động", /\b(?:quay roi|bat nat|phan biet doi xu|workplace harassment|bullying)\b/, [], "private"),
-    topic("HR_LEAVE", "Nghỉ phép", /\b(?:nghi phep|xin nghi|annual leave|leave request)\b/, ["timeWindow"]),
+    topic("HR_LEAVE", "Nghỉ phép", /\b(?:nghi phep|phep nam|xin nghi|annual leave|leave request)\b/, ["timeWindow"]),
     topic("HR_ATTENDANCE", "Chấm công & giờ làm", /\b(?:cham cong|gio lam|tang ca|attendance|timesheet|overtime)\b/, ["timeWindow"]),
     topic("HR_EMPLOYMENT_DOCUMENT", "Giấy xác nhận & hồ sơ nhân sự", /\b(?:xac nhan cong tac|hop dong lao dong|ho so nhan su|employment letter|employment contract)\b/, [], "private"),
     topic("HR_ONBOARDING", "Nhận việc & nghỉ việc", /\b(?:nhan viec|nhan vien moi|nghi viec|ban giao cong viec|onboarding|offboarding)\b/),

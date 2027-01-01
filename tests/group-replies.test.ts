@@ -181,6 +181,39 @@ it("site-scoped incidents group together and another location remains separate",
   expect(await sharedRepliesForRequest(rows[0].id)).toHaveLength(1);
 });
 
+it.each([
+  ["open", "other divisions"], ["send", "other divisions"],
+  ["open", "other statuses"], ["send", "other statuses"],
+])("can %s a listed group even with 1999 open records in %s", async (action, scope) => {
+  const rows = [await create(), await create()];
+  const group = await onlyGroup();
+  const others = Array.from({ length: 1999 }, () => ({ _id: crypto.randomUUID() }));
+  const excluded = (filter: Record<string, unknown>) => scope === "other divisions"
+    ? JSON.stringify(filter).includes('"data.decision.division":"IT"')
+    : !JSON.stringify(filter["data.status"]).includes("AUTO_APPROVED");
+  const requests = { find: (filter: Record<string, unknown>) => ({
+    limit: (limit: number) => ({ toArray: async () => [
+      ...rows.map(data => ({ _id: data.id, data })),
+      ...(excluded(filter) ? [] : others),
+    ].slice(0, limit) }),
+  }) };
+  const replies = { createIndex: vi.fn(), findOne: async () => null, insertOne: vi.fn(),
+    find: () => ({ sort: () => ({ toArray: async () => [] }) }) };
+  vi.spyOn(repository, "supportDatabase").mockReturnValue({
+    databaseName: "synthetic-division", collection: (name: string) => name === "v3_support_requests" ? requests : replies,
+  } as unknown as Db);
+  const page = await groupedSupportPage(query("&division=IT"));
+  expect(page.items[0].group?.id).toBe(group.id);
+  const url = `http://local/api/review/groups/${group.id}?division=IT&status=pending`;
+  const context = { params: Promise.resolve({ id: group.id }) };
+  const response = action === "open" ? await GET(new Request(url), context) :
+    await POST(new Request(url, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload(group)) }), context);
+  expect(response.status).toBe(200);
+  const { data } = await response.json();
+  expect(action === "open" ? data.members.length : data.recipientCount).toBe(2);
+});
+
 it("Mongo stores all recipients atomically, handles a duplicate insert and never falls back on failure", async () => {
   const rows = [await create(), await create()];
   type StoredReply = {

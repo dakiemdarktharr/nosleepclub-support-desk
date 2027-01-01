@@ -27,7 +27,10 @@ export function proposeThreshold(value: unknown, windowValue: unknown) {
   let proposed = window.current;
   if (ready && report.escalation.falseNegative > 0) proposed += thresholdBounds.step;
   else if (ready && (report.escalation.unnecessaryEscalationRate ?? 0) > 0.2) proposed -= thresholdBounds.step;
-  proposed = Number(Math.max(thresholdBounds.minimum, Math.min(thresholdBounds.maximum, proposed)).toFixed(2));
+  if (proposed !== window.current) {
+    const precision = Math.max(2, String(window.current).split(".")[1]?.length ?? 0);
+    proposed = Number(Math.max(thresholdBounds.minimum, Math.min(thresholdBounds.maximum, proposed)).toFixed(precision));
+  }
   return {
     status: ready ? "PROPOSED_NOT_ACTIVE" : "INSUFFICIENT_REVIEWED_DATA",
     active: false as const,

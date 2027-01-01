@@ -22,7 +22,7 @@ function Page() {
   if (path.startsWith("/requests/")) return <RequestDetail key={path} id={decodeURIComponent(path.slice(10))} />;
   if (path === "/review") {
     const query = new URLSearchParams(siteLocation.search), group = query.get("groupId");
-    if (group) return <ReviewGroup key={group} id={group} />;
+    if (group) return <ReviewGroup key={group} id={group} division={query.get("division") ?? undefined} pendingOnly={query.get("status") === "pending"} />;
     const id = query.get("requestId") ?? undefined, run = query.get("verifyRunId") ?? undefined;
     return <ReviewConsole key={id ?? run ?? "queue"} requestId={id} initialVerifyRunId={run} />;
   }
