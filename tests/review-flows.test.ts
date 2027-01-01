@@ -75,9 +75,9 @@ function sandbox() {
 }
 it("renews the 24-hour window on reads without reviving inactive sandboxes", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  const start = Date.now(), hour = 3_600_000, use = sandbox();
-  await use(rows => rows.set("ticket", "demo"));
-  const read = () => use(rows => rows.get("ticket"));
+  const start = Date.now(), hour = 3_600_000, inSandbox = sandbox();
+  await inSandbox(rows => rows.set("ticket", "demo"));
+  const read = () => inSandbox(rows => rows.get("ticket"));
   vi.setSystemTime(start + 23 * hour);
   expect(await read()).toBe("demo");
   vi.setSystemTime(start + 25 * hour);
@@ -87,13 +87,13 @@ it("renews the 24-hour window on reads without reviving inactive sandboxes", asy
   expect(await read()).toBeUndefined();
 });
 it("limits sandbox JSON in UTF-8 bytes", async () => {
-  const use = sandbox();
-  const save = (letter: string) => use(rows => {
+  const inSandbox = sandbox();
+  const save = (letter: string) => inSandbox(rows => {
     for (let i = 0; i < 60; i++) rows.set(String(i), { rawText: letter.repeat(6000) });
   });
   await save("a");
   await expect(save("ỗ")).rejects.toMatchObject({ code: "SAMPLE_FULL" });
-  expect(await use(rows => rows.get("0"))).toEqual({ rawText: "a".repeat(6000) });
+  expect(await inSandbox(rows => rows.get("0"))).toEqual({ rawText: "a".repeat(6000) });
 });
 it.each(["I never got my Google code", "Tôi không nhận được mã Google"])(
   "uses the code recovery article for %s", async text => {
