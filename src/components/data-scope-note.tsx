@@ -36,7 +36,8 @@ export function withStaffScope<Props extends object>(Page: ComponentType<Props>)
       window.addEventListener("focus", check);
       return () => { sequence++; window.removeEventListener("focus", check); };
     }, []);
-    if (!scope) return <ContentSkeleton />;
+    // Keep the reviewer tour active while navigating from the queue to a record.
+    if (!scope) return <div data-guide-loading=""><ContentSkeleton /></div>;
     return <ScopeContext.Provider value={scope} key={scope}><Page {...props} /></ScopeContext.Provider>;
   };
 }
