@@ -12,19 +12,20 @@ it("releases every replaced board and plug resource once on resize", () => {
       lean: { x: 0, y: 0 }, width: 900, height: 600, top: 0,
     });
     scene["placeBoard"](0);
-    const dispose = new Map<Material | BufferGeometry, () => void>();
+    const resources = new Set<Material | BufferGeometry>();
     scene["desk"].traverse((node) => {
       if (!(node instanceof Mesh)) return;
-      for (const item of [node.geometry, node.material]) {
-        if (!dispose.has(item)) dispose.set(item, vi.spyOn(item, "dispose"));
-      }
+      resources.add(node.geometry);
+      for (const material of Array.isArray(node.material) ? node.material : [node.material])
+        resources.add(material);
     });
-    expect(dispose.size).toBeGreaterThan(0);
+    expect(resources.size).toBeGreaterThan(0);
+    for (const resource of resources) vi.spyOn(resource, "dispose");
     scene["placeBoard"](1);
-    for (const spy of dispose.values()) expect(spy).not.toHaveBeenCalled();
+    for (const resource of resources) expect(resource.dispose).not.toHaveBeenCalled();
     anchor.offsetWidth = 740;
     scene["placeBoard"](2);
-    for (const spy of dispose.values()) expect(spy).toHaveBeenCalledTimes(1);
+    for (const resource of resources) expect(resource.dispose).toHaveBeenCalledTimes(1);
   } finally {
     vi.unstubAllGlobals();
   }
