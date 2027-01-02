@@ -1,11 +1,21 @@
 import { asserted, normalize } from "./text";
 import { guidanceRules } from "./policy-source";
-import type { CanonicalRequest } from "./contracts";
-import { normalizedFeedback, observedFeedbackText, observedHandoffText, requestsHumanContact } from "./interaction-feedback";
+import type { CanonicalRequest, SupportInput } from "./contracts";
+import { isCompanyService } from "./company-support";
+import { conversationRoute } from "./conversation";
+import { normalizedFeedback, observedFeedbackText, observedHandoffText, reportsCurrentFailure, requestsHumanContact } from "./interaction-feedback";
 
 export type FeedbackSentiment = "positive" | "neutral" | "negative";
 
-export function newGuidanceTopic(reply: CanonicalRequest, previousIntent?: string) {
+export function newGuidanceTopic(input: SupportInput, reply: CanonicalRequest, previousIntent?: string) {
+  // A named chat route is independent of an earlier question. A generic
+  // follow-up ("what next?") still needs the conversational context.
+  const chat = conversationRoute(input, reply);
+  if (chat && !["GENERAL_GUIDE", "GREETING"].includes(chat.label) &&
+      (!isCompanyService(reply.serviceGroup) || chat.label === "COMPANY_POLICY"))
+    return previousIntent !== `CHAT_${chat.label}`;
+  if (isCompanyService(reply.serviceGroup) && reply.requestKind === "GUIDANCE")
+    return reply.intentLabel !== previousIntent;
   return reply.intentLabel !== previousIntent &&
     !reply.intentLabel.startsWith("CHAT_") &&
     reply.intentLabel !== "GENERAL_HOW_TO" &&
@@ -40,7 +50,7 @@ export function explicitFeedbackChoice(text: string): "RESOLVED" | "ADMIN" | nul
     /\b(?:loi|su co|mang|vpn|wifi|ket noi|network|connection)\b.{0,70}\b(?:lai xuat hien|quay lai|rot tiep|roi tiep|ngat tiep|mat ket noi lai|disconnect(?:ed)? again|dropped again|failed again)\b|\b(?:rot|roi|ngat|disconnect(?:ed)?|drop(?:ped)?|fail(?:ed)?)\b.{0,40}\b(?:lai|tiep|again|once more)\b|\b(?:again|once more)\b.{0,40}\b(?:disconnect|drop|fail|break)/.test(
       unresolved,
     );
-  if (recurringFailure || /[?？]|\b(?:neu|if|khi nao|when|ban noi|you said|van loi|van con|van vuong|chua|still|next step|buoc tiep theo)\b|\bkhong.{0,25}(?:duoc|ket noi|hoat dong)|\b(?:not|never).{0,20}(?:fixed|solved|work)/.test(unresolved))
+  if (reportsCurrentFailure(unresolved) || recurringFailure || /[?？]|\b(?:neu|if|khi nao|when|ban noi|you said|van loi|van con|van vuong|chua|still|next step|buoc tiep theo)\b|\bkhong.{0,25}(?:duoc|ket noi|hoat dong)|\b(?:not|never).{0,20}(?:fixed|solved|work)/.test(unresolved))
     return null;
   // An apparent success followed by a qualification is not a confirmation.
   for (const pattern of resolvedPatterns) {

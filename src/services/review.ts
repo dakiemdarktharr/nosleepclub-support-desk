@@ -273,7 +273,8 @@ export async function feedbackSupport(
     const safe = prepareInput({ rawText: input.replyText, idempotencyKey: id });
     const baseline = extractIntake(safe.input, safe.markers);
     if (requiresFeedbackAnalysis(baseline) ||
-        (input.choice === "RESOLVED" && newGuidanceTopic(baseline, snapshot.canonical?.intentLabel)))
+        (["RESOLVED", "STILL_BROKEN"].includes(input.choice) &&
+          newGuidanceTopic(safe.input, baseline, snapshot.canonical?.intentLabel)))
       throw new SupportError("FEEDBACK_REQUIRES_CONVERSATION", "Nội dung mới cần được kiểm tra policy trong luồng hội thoại.", 422);
   }
   const safeReply = input.replyText ? redact(input.replyText) : null;

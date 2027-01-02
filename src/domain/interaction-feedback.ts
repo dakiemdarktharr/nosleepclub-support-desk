@@ -14,11 +14,11 @@ export function normalizedFeedback(text: string) {
 
 // Keep negation local to a transfer request, independently of the security
 // parser. A later affirmative request can still be acted on.
-const refusal = /\b(?:(?:khong|chua|dung)(?: (?:he|con))?(?: (?:can|muon|hay))? (?:chuyen|noi chuyen|tro chuyen|ket noi|nho|(?:(?:duoc|cho (?:toi|minh|em)) )?gap)|(?:not|never|no longer) (?:(?:want|need)(?: to)? )?(?:transfer|connect|speak|talk|chat|pass|need|want|require)|no need for)\b[^.,;!?\n]{0,35}?\b(?:nhan vien|nguoi ho tro|admin|it support|human(?: agent)?|person|agent|support|staff member)\b/g;
+const refusal = /\b(?:(?:khong|chua|dung)(?: (?:he|con))?(?: (?:can|muon|hay))? (?:chuyen|(?:(?:co|ban|bi) )?noi(?: chuyen| may)?|tro chuyen|ket noi|nho|(?:(?:duoc|cho (?:toi|minh|em)) )?gap)|(?:not|never|no longer) (?:(?:want|need)(?: to)? )?(?:transfer|connect|speak|talk|chat|pass|need|want|require)|no need for)\b[^.,;!?\n]{0,35}?\b(?:nhan vien|nguoi ho tro|admin|it support|human(?: agent)?|person|agent|support|staff member)\b/g;
 
 // Remove only the reported contact. Another clause can still ask for a transfer.
-const pastContact = /\b(?:(?:da|vua|tung|recently|hom qua(?: (?:toi|minh|em))?)(?: (?:duoc|tung|recently|vua))? (?:noi chuyen|tro chuyen|chuyen|ket noi|lien he|nho|gap)|(?:spoke|spoken|talked|chatted|met|transferred|connected|contacted))\b[^.,;!?\n]{0,28}?\b(?:nhan vien|nguoi ho tro|admin|it support|human(?: agent)?|person|agent|support|staff member)\b/g;
-const completedContact = /\b(?:noi chuyen|tro chuyen|lien he|gap|nho) (?:voi )?(?:nhan vien(?: ho tro)?|nguoi ho tro|admin) (?:roi|hom qua)\b/g;
+const pastContact = /\b(?:(?:da|vua|tung|recently|hom qua(?: (?:toi|minh|em))?)(?: (?:duoc|tung|recently|vua))? (?:noi(?: chuyen| may)?|tro chuyen|chuyen|ket noi|lien he|nho|gap)|(?:spoke|spoken|talked|chatted|met|transferred|connected|contacted))\b[^.,;!?\n]{0,28}?\b(?:nhan vien|nguoi ho tro|admin|it support|human(?: agent)?|person|agent|support|staff member)\b/g;
+const completedContact = /\b(?:noi(?: chuyen| may)?|tro chuyen|lien he|gap|nho) (?:voi )?(?:nhan vien(?: ho tro)?|nguoi ho tro|admin) (?:roi|hom qua)\b/g;
 
 function contactText(text: string) {
   // Keep “nhớ” distinct from “nhờ” and “mới” distinct from “mời” before folding accents.
@@ -45,12 +45,26 @@ export function requestsHumanContact(handoffText: string) {
   return handoffText.split(/[.!?,;:]|\b(?:but|nhung)\b/).some(clause => vi.test(clause.trim()) || en.test(clause.trim()));
 }
 
+// A current problem outweighs an earlier fix in either clause order.
+const currentFailure = /\b(?:(?:cannot|can not|can no longer|unable to|wo not) (?:connect|log in|sign in|get in|access)|(?:is|are) (?:broken|failing|down)|(?:issue|error|problem) is back|(?:broken|fails?|failed|failing|down) (?:again|now)|no longer works?|keeps? failing|stopped working(?! (?:yesterday|earlier|last|before))|lai (?:bi loi|loi|mat ket noi)|(?:bi loi|mat ket noi) lai)\b/;
+
+export function reportsCurrentFailure(normalized: string) {
+  return currentFailure.test(normalized);
+}
+
 export function reportsUnresolvedHelp(text: string): boolean {
   const value = normalizedFeedback(text);
   const unresolved = /\b(?:van|chua|khong).{0,30}(?:duoc|ket noi|hoat dong|hieu|vuong)|\b(?:still (?:stuck|broken|not working)|did not work|does not work|cannot connect|not fixed)\b/;
   const relatesToHelp = /\b(?:da thu|da lam|lam theo|thu theo|huong dan|buoc|luna|ban|tried|followed|your (?:steps|answer)|instructions)\b/;
   // Match the whole reply, so another topic or a change request is not swallowed.
   const report = value.replace(/^b[.)]\s*/, "").replace(/[.!? ]+$/, "");
+  // Count only a failure contrasted with the previous fix. Do not swallow
+  // a separate question or operation just because it mentions an outage.
+  const clauses = report.split(/[,;.!]|\b(?:but|nhung|however)\b/).map(part => part.trim()).filter(Boolean);
+  const previousFix = /^(?:(?:it|this|the issue|the problem|the vpn) was (?:fixed|solved)|(?:toi|minh|em) da (?:vao duoc|lam duoc))$/;
+  const failureReport = /^(?:(?:i|we|it|the issue|the problem|(?:my |the )?vpn) )?(?:(?:cannot|can not|can no longer|am unable to|wo not) (?:connect|log in|sign in|get in)|(?:is )?(?:broken|back|failing|down)|fails?|keeps? failing|no longer works?|stopped working|lai (?:bi loi|loi|mat ket noi))(?: (?:right now|now|again|anymore))?$/;
+  if (clauses.some(part => previousFix.test(part)) && clauses.some(part => failureReport.test(part)) &&
+      clauses.every(part => previousFix.test(part) || failureReport.test(part))) return true;
   const vietnamese = /^(?:(?:toi|minh|em) )?(?:van )?(?:chua (?:lam )?duoc|con vuong|(?:con )?(?:bi )?loi)$/;
   const english = /^(?:(?:it|i|we|the issue|the problem) )?(?:(?:am|is|are) )?still (?:stuck|broken|(?:does |is )?not work(?:ing)?|(?:getting|seeing) (?:the |an |the same )?error)$/;
   const negativeResult = /^(?:(?:it|i) )?(?:(?:is|was|has|have|had|could|did|does) )?not (?:been |get it )?(?:fixed|solved|working|work)(?: it)?[.! ]*$/;

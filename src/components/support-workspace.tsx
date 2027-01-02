@@ -139,8 +139,21 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
     else if (shown.current) description.current?.focus();
     shown.current = preview !== null;
   }, [preview]);
-  function edit(next: Partial<SupportInput>) {
-    setInput((current) => ({ ...current, ...next, previewId: undefined }));
+  const proposedDuration = useRef(false);
+  function edit(next: Partial<SupportInput>, applyingProposal = false) {
+    // Only the suggested duration belongs to this particular description.
+    // Keep a duration the sender entered directly in the structured form.
+    const discard = proposedDuration.current && next.rawText !== undefined && next.rawText !== input.rawText;
+    if (discard || (next.fields && next.fields.duration !== input.fields.duration))
+      proposedDuration.current = applyingProposal;
+    setInput((current) => {
+      const updated = { ...current, ...next, previewId: undefined };
+      if (discard) {
+        updated.fields = { ...updated.fields };
+        delete updated.fields.duration;
+      }
+      return updated;
+    });
     setPreview(null);
     setError("");
   }
@@ -423,7 +436,7 @@ export function SupportWorkspace({ guest = false }: { guest?: boolean }) {
                 <p>{t("Chỉ áp dụng cho quyền thông thường. Đây chưa phải quyết định cấp quyền và không tự gia hạn.")}</p>
                 <Button type="button" variant="secondary" disabled={busy} onClick={() => edit({
                   fields: { ...input.fields, duration: preview.durationProposal!.value }, confirmed: false,
-                })}>{t("Dùng ")}{preview.durationProposal.hours}{t(" giờ và kiểm tra lại")}</Button>
+                }, true)}>{t("Dùng ")}{preview.durationProposal.hours}{t(" giờ và kiểm tra lại")}</Button>
               </div>}
             </section>
           )}

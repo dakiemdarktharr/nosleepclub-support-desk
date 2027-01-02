@@ -1,6 +1,7 @@
 "use client";
 
-import { useT } from "@/lib/i18n";
+import { usePick, useT } from "@/lib/i18n";
+import { redact } from "@/domain/redaction";
 import Link from "next/link";
 import { IncidentUpdates } from "./incident-panel";
 import { ReviewDrafts } from "./review-drafts";
@@ -105,6 +106,8 @@ export function ReviewDetail({
   onReload: () => Promise<void>;
 }) {
   const t = useT();
+  const pick = usePick();
+  const replies = request.feedback.filter(item => item.replyText?.trim());
   const [tab, setTab] = useState<Tab>("evidence");
   const [savedAction, setSavedAction] = useState<ReviewAction | null>(null);
   const [recordOpen, setRecordOpen] = useState(false);
@@ -502,6 +505,17 @@ export function ReviewDetail({
             tabIndex={0}
             className="it-tab-content"
           >
+            {replies.length > 0 && <section>
+              <h2>{pick("Sender replies", "Phản hồi của người gửi")}</h2>
+              <ol className="reviewer-messages">
+                {replies.map((item, index) => (
+                  <li key={`${item.timestamp}-${index}`}>
+                    <time dateTime={item.timestamp}>{new Date(item.timestamp).toLocaleString(t.locale)}</time>
+                    <p className="whitespace-pre-wrap break-words">{t.exact(redact(item.replyText!).text)}</p>
+                  </li>
+                ))}
+              </ol>
+            </section>}
             <div id="request-audit">
               <h2>{t("Lịch sử xử lý")}</h2>
               <AuditTimeline events={request.events} />

@@ -38,7 +38,7 @@ export async function continueConversation(id: string, value: unknown) {
   const reply = prepareInput({ rawText: input.question, idempotencyKey: id });
   const baseline = extractIntake(reply.input, reply.markers);
   const risky = requiresFeedbackAnalysis(baseline);
-  const newTopic = newGuidanceTopic(baseline, current.canonical?.intentLabel);
+  const newTopic = newGuidanceTopic(reply.input, baseline, current.canonical?.intentLabel);
   if (!risky && repeatedAffect(current, safeReply)) return current;
   const assessment = risky ? undefined : await analyzeSupportSentiment(safeReply, "post-answer");
   const sentiment = assessment?.sentiment ?? "neutral";

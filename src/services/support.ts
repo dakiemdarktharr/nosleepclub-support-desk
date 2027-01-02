@@ -33,6 +33,7 @@ import type {
 import { supportInputSchema } from "@/domain/input";
 import { POLICY_VERSION, guidanceRules } from "@/domain/policy-source";
 import { proposeAccessDuration } from "@/domain/access-defaults";
+import { catalog } from "@/domain/catalog";
 import { evaluatePolicy } from "@/domain/policy";
 import { extractIntake, safeInput, safeDeterministicGuidance, INTAKE_REVISION } from "@/domain/text";
 import {
@@ -369,7 +370,9 @@ export async function previewSupport(value: unknown, options: ModelOptions = {})
     assistance: preview.assistance,
     sentiment: preview.sentiment,
     expiresAt: preview.expiresAt,
-    durationProposal: proposeAccessDuration(preview.canonical),
+    // A proposal must be valid in the same form when the sender accepts it.
+    durationProposal: safe.input.mode === "structured" && !catalog[safe.input.serviceGroup].fields.includes("duration")
+      ? null : proposeAccessDuration(preview.canonical),
   };
 }
 async function waitForDecision(request: SupportRequest) {

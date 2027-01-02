@@ -171,7 +171,10 @@ export function classifyCompanySupport(text: string) {
       // Absence of a hazard still suppresses urgent routing ("không có mùi khét").
       const absenceIsSafe = value.urgent || ["HR_EMPLOYEE_CONCERN", "LEGAL_ETHICS"].includes(value.id);
       const missingService = !absenceIsSafe && /\b(?:(?:khong|chua)\s+(?:nhan(?: duoc)?|thay|tim thay|duoc(?: duyet)?|co)|not received(?: my| the)?|missing|no)\s*$/.test(prefix);
-      if (missingService) return true;
+      // "Chưa hiểu hướng dẫn" describes a gap in understanding, not a
+      // rejection of the named service. Only accept explicit guide phrases.
+      if (missingService || (!value.urgent && !value.private &&
+          /\b(?:khong|chua) hieu (?:cach|huong dan|quy trinh|thu tuc) $/.test(prefix))) return true;
       // "phòng cháy" is prevention, but "văn phòng cháy" reports a location.
       if (match[0] === "blaze" && /\b(?:(?<!van |can |trong )phong|chong|chua|ngan ngua|nguy co|de|co the)\s*$/.test(prefix)) return false;
       // Danger is only ruled out by a direct denial: "không thở được vì mùi khét" reports it.
